@@ -124,3 +124,21 @@ test('validateSingleLessonDraft validates standalone v2 drafts for Author Previe
   assert.ok(malformedIssues.some((i) => i.category === 'missing_source' && i.path === 'references[0]'));
 });
 
+test('Schema v3 validator catches missing Windows variants on osAdaptive lessons', () => {
+  const baseLesson = LESSONS['aib-100-linux-files-terminal'];
+  const strippedLesson = {
+    ...baseLesson,
+    osAdaptive: true,
+    osVariants: undefined,
+    blocks: baseLesson.blocks.map((b) => ({ ...b, osVariants: undefined })),
+  };
+  const issues = validateSingleLessonDraft(strippedLesson, {
+    courses: COURSES,
+    questionsById: QUIZ_QUESTIONS,
+    exercisesById: TERMINAL_EXERCISES,
+    projects: PROJECTS,
+  });
+  assert.ok(issues.some((i) => i.category === 'missing_translation' && (i.path ?? '').includes('osVariants')));
+});
+
+

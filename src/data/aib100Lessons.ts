@@ -1,6 +1,7 @@
 import { Lesson } from '../types/academy';
+import { hydrateAib100LessonsWithOsVariants } from './aib100WindowsVariants';
 
-export const AIB100_LESSONS: Record<string, Lesson> = {
+const RAW_AIB100_LESSONS: Record<string, Lesson> = {
   'aib-100-linux-files-terminal': {
     schemaVersion: 2,
     id: 'aib-100-l1',
@@ -1301,3 +1302,6 @@ $ uv run python -c "import torch; d=torch.device('cuda' if torch.cuda.is_availab
     ],
   },
 };
+
+export const AIB100_LESSONS: Record<string, Lesson> =
+  hydrateAib100LessonsWithOsVariants(RAW_AIB100_LESSONS);

@@ -1,6 +1,7 @@
 import { QuizQuestion } from '../types/academy';
+import { hydrateQuestionsWithOsVariants } from './aib100WindowsVariants';
 
-export const AIB100_QUESTIONS: Record<string, QuizQuestion> = {
+const RAW_AIB100_QUESTIONS: Record<string, QuizQuestion> = {
   'q-aib100-pwd-vs-ls': {
     id: 'q-aib100-pwd-vs-ls',
     lessonId: 'aib-100-linux-files-terminal',
@@ -922,3 +923,6 @@ export const AIB100_QUESTIONS: Record<string, QuizQuestion> = {
     },
   },
 };
+
+export const AIB100_QUESTIONS: Record<string, QuizQuestion> =
+  hydrateQuestionsWithOsVariants(RAW_AIB100_QUESTIONS);

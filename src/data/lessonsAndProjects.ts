@@ -1,6 +1,7 @@
 import { Lesson, QuizQuestion, ProjectBrief } from '../types/academy';
 import { AIB100_QUESTIONS } from './aib100Questions';
 import { AIB100_LESSONS } from './aib100Lessons';
+import { hydrateProjectsWithOsVariants } from './aib100WindowsVariants';
 
 export const QUIZ_QUESTIONS: Record<string, QuizQuestion> = {
   ...AIB100_QUESTIONS,
@@ -121,7 +122,7 @@ export const LESSONS: Record<string, Lesson> = {
   },
 };
 
-export const PROJECTS: ProjectBrief[] = [
+const RAW_PROJECTS: ProjectBrief[] = [
   {
     id: 'proj-aib100-env-audit',
     slug: 'linux-ai-service-scaffold',
@@ -276,3 +277,5 @@ export const PROJECTS: ProjectBrief[] = [
     ],
   },
 ];
+
+export const PROJECTS: ProjectBrief[] = hydrateProjectsWithOsVariants(RAW_PROJECTS);

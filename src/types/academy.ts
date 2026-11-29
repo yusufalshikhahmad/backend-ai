@@ -1,6 +1,17 @@
 export type Language = 'ar' | 'en';
 export type ThemeMode = 'dark' | 'light';
 
+export type OsTrack = 'linux' | 'windows';
+export type WindowsShellPreference = 'powershell_with_wsl_bridge' | 'wsl2_ubuntu';
+export type ShellMode = 'bash' | 'powershell';
+
+export interface LearnerOsProfile {
+  track: OsTrack;
+  windowsMode: WindowsShellPreference;
+  onboardingCompleted: boolean;
+  selectedAt: number | null;
+}
+
 export type CourseStatus =
   | 'not_started'
   | 'available'
@@ -53,6 +64,7 @@ export interface Course {
   prerequisitesRequired: string[];
   prerequisitesRecommended: string[];
   verifiedSource: boolean;
+  osAdaptive?: boolean;
   modules: CourseModule[];
   primaryLessonSlug?: string;
   primaryLabSlug?: string;
@@ -140,6 +152,25 @@ export interface FlashcardItem {
   tag?: string;
 }
 
+export interface LessonBlockOsOverride {
+  title?: LocalizedText;
+  body?: LocalizedText;
+  items?: LocalizedText[];
+  language?: string;
+  code?: string;
+  interactiveVizConfig?: {
+    vizId?: InteractiveVizId;
+    goal: LocalizedText;
+  };
+  codeTraceConfig?: LessonBlock['codeTraceConfig'];
+  predictionConfig?: LessonBlock['predictionConfig'];
+  terminalConfig?: LessonBlock['terminalConfig'];
+  misconceptions?: LessonBlock['misconceptions'];
+  flashcards?: LessonBlock['flashcards'];
+  instructorNoteConfig?: LessonBlock['instructorNoteConfig'];
+  crossOsTip?: LocalizedText;
+}
+
 export interface LessonBlock {
   id: string;
   type: BlockType;
@@ -198,6 +229,17 @@ export interface LessonBlock {
     pacingTip: LocalizedText;
     commonStumble: LocalizedText;
   };
+  crossOsTip?: LocalizedText;
+  osVariants?: Partial<Record<OsTrack, LessonBlockOsOverride>>;
+  applicableOs?: OsTrack[];
+}
+
+export interface LessonOsOverride {
+  title?: LocalizedText;
+  subtitle?: LocalizedText;
+  sourceRef?: LocalizedText;
+  instructorNote?: LocalizedText;
+  wslBridgeNote?: LocalizedText;
 }
 
 export interface Lesson {
@@ -209,6 +251,7 @@ export interface Lesson {
   qualityStatus?: ContentQualityStatus;
   tier?: ContentTier;
   environmentScope?: EnvironmentScope;
+  osAdaptive?: boolean;
   title: LocalizedText;
   subtitle: LocalizedText;
   estimatedMinutes: number;
@@ -217,6 +260,8 @@ export interface Lesson {
   sourceRef: LocalizedText;
   references?: SourceReference[];
   instructorNote?: LocalizedText;
+  wslBridgeNote?: LocalizedText;
+  osVariants?: Partial<Record<OsTrack, LessonOsOverride>>;
   blocks: LessonBlock[];
   nextLessonSlug?: string;
   nextLabSlug?: string;
@@ -235,6 +280,22 @@ export interface TerminalValidationRules {
   requiredEnv?: Record<string, string>;
   requiredCwd?: string;
   requiredCommands?: string[];
+  /**
+   * Each inner array is an OR-group of command substrings (e.g. ['ls -la', 'Get-ChildItem -Force', 'ls -Force']).
+   * Passing any command in each group satisfies that requirement across Bash & PowerShell.
+   */
+  requiredCommandGroups?: string[][];
+}
+
+export interface ExerciseOsOverride {
+  title?: LocalizedText;
+  learningObjective?: LocalizedText;
+  instructions?: LocalizedText[];
+  allowedCommands?: string[];
+  expectedResult?: LocalizedText;
+  hints?: LocalizedText[];
+  completionExplanation?: LocalizedText;
+  quickCommands?: string[];
 }
 
 export interface TerminalExercise {
@@ -249,10 +310,12 @@ export interface TerminalExercise {
   expectedResult: LocalizedText;
   hints: LocalizedText[];
   completionExplanation: LocalizedText;
+  quickCommands?: string[];
   initialCwd: string;
   initialEnv: Record<string, string>;
   initialFiles?: TerminalSeedFile[];
   validationRules: TerminalValidationRules;
+  osVariants?: Partial<Record<OsTrack, ExerciseOsOverride>>;
 }
 
 export type QuestionType =
@@ -266,6 +329,15 @@ export interface MatchingPair {
   id: string;
   left: LocalizedText;
   right: LocalizedText;
+}
+
+export interface QuestionOsOverride {
+  prompt?: LocalizedText;
+  options?: LocalizedText[];
+  matchingPairs?: MatchingPair[];
+  hints?: LocalizedText[];
+  explanation?: LocalizedText;
+  misconceptionNote?: LocalizedText;
 }
 
 export interface QuizQuestion {
@@ -287,6 +359,7 @@ export interface QuizQuestion {
   hints: LocalizedText[];
   explanation: LocalizedText;
   misconceptionNote: LocalizedText;
+  osVariants?: Partial<Record<OsTrack, QuestionOsOverride>>;
 }
 
 export interface AttemptRecord {
@@ -319,6 +392,13 @@ export interface ReviewSchedulerConfig {
   prioritizeFailed: boolean;
 }
 
+export interface ProjectMilestoneOsOverride {
+  title?: LocalizedText;
+  description?: LocalizedText;
+  acceptanceCriteria?: LocalizedText[];
+  deliverables?: LocalizedText[];
+}
+
 export interface ProjectMilestone {
   id: string;
   title: LocalizedText;
@@ -327,6 +407,15 @@ export interface ProjectMilestone {
   linkedExerciseIds?: string[];
   acceptanceCriteria?: LocalizedText[];
   deliverables: LocalizedText[];
+  osVariants?: Partial<Record<OsTrack, ProjectMilestoneOsOverride>>;
+}
+
+export interface ProjectOsOverride {
+  title?: LocalizedText;
+  summary?: LocalizedText;
+  scenario?: LocalizedText;
+  expectedOutcome?: LocalizedText;
+  rubric?: LocalizedText[];
 }
 
 export interface ProjectBrief {
@@ -344,6 +433,7 @@ export interface ProjectBrief {
   rubric: LocalizedText[];
   reflectionQuestions?: LocalizedText[];
   references?: SourceReference[];
+  osVariants?: Partial<Record<OsTrack, ProjectOsOverride>>;
 }
 
 export interface ProjectProgress {
@@ -356,6 +446,7 @@ export interface ProjectProgress {
 
 export interface LearnerState {
   schemaVersion: number;
+  osProfile: LearnerOsProfile;
   completedBlockIds: Record<string, string[]>;
   openedLessons: Record<string, number>;
   lastVisitedLessonSlug: string;

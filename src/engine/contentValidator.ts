@@ -327,6 +327,76 @@ function validateLessonBlocks(
         });
       }
     }
+
+    if (blk.crossOsTip && !hasBothLanguages(blk.crossOsTip)) {
+      issues.push({
+        severity: 'error',
+        category: 'missing_translation',
+        code: scopedBlockKey,
+        path: `${basePath}.crossOsTip`,
+        blockIndex,
+        message: `Block ${scopedBlockKey} has partial bilingual crossOsTip`,
+      });
+    }
+
+    if (blk.osVariants) {
+      for (const [osKey, variant] of Object.entries(blk.osVariants)) {
+        if (!variant) continue;
+        if (variant.title && !hasBothLanguages(variant.title)) {
+          issues.push({
+            severity: 'error',
+            category: 'missing_translation',
+            code: scopedBlockKey,
+            path: `${basePath}.osVariants.${osKey}.title`,
+            blockIndex,
+            message: `Block ${scopedBlockKey} osVariants.${osKey}.title must be bilingual`,
+          });
+        }
+        if (variant.body && !hasBothLanguages(variant.body)) {
+          issues.push({
+            severity: 'error',
+            category: 'missing_translation',
+            code: scopedBlockKey,
+            path: `${basePath}.osVariants.${osKey}.body`,
+            blockIndex,
+            message: `Block ${scopedBlockKey} osVariants.${osKey}.body must be bilingual`,
+          });
+        }
+        if (variant.crossOsTip && !hasBothLanguages(variant.crossOsTip)) {
+          issues.push({
+            severity: 'error',
+            category: 'missing_translation',
+            code: scopedBlockKey,
+            path: `${basePath}.osVariants.${osKey}.crossOsTip`,
+            blockIndex,
+            message: `Block ${scopedBlockKey} osVariants.${osKey}.crossOsTip must be bilingual`,
+          });
+        }
+      }
+    }
+
+    if (lesson.osAdaptive) {
+      if (blk.type === 'terminal_sim' && !blk.osVariants?.windows?.terminalConfig) {
+        issues.push({
+          severity: 'error',
+          category: 'missing_pedagogy',
+          code: scopedBlockKey,
+          path: `${basePath}.osVariants.windows.terminalConfig`,
+          blockIndex,
+          message: `OS-adaptive lesson ${lesson.slug} terminal block ${blk.id} must provide osVariants.windows.terminalConfig`,
+        });
+      }
+      if (blk.type === 'code' && blk.language === 'bash' && !blk.osVariants?.windows?.code) {
+        issues.push({
+          severity: 'error',
+          category: 'missing_pedagogy',
+          code: scopedBlockKey,
+          path: `${basePath}.osVariants.windows.code`,
+          blockIndex,
+          message: `OS-adaptive lesson ${lesson.slug} bash code block ${blk.id} must provide osVariants.windows.code`,
+        });
+      }
+    }
   }
 }
 
@@ -601,6 +671,19 @@ export function validateContentBundle(bundle: ContentBundle): ContentValidationI
       });
     }
 
+    if (lesson.osAdaptive) {
+      const winLesson = lesson.osVariants?.windows;
+      if (!winLesson || !hasBothLanguages(winLesson.title) || !hasBothLanguages(winLesson.subtitle)) {
+        issues.push({
+          severity: 'error',
+          category: 'missing_translation',
+          code: lesson.slug,
+          path: 'osVariants.windows',
+          message: `OS-adaptive lesson ${lesson.slug} must provide bilingual osVariants.windows title and subtitle`,
+        });
+      }
+    }
+
     validateLessonBlocks(lesson, bundle, blockIds, issues);
   }
 
@@ -622,6 +705,15 @@ export function validateContentBundle(bundle: ContentBundle): ContentValidationI
     }
     if (ex.hints.length < 2) {
       issues.push({ severity: 'error', category: 'missing_pedagogy', code: ex.id, message: `Exercise ${ex.id} requires at least 2 progressive hints` });
+    }
+    if (ex.osVariants?.windows) {
+      const winEx = ex.osVariants.windows;
+      if (winEx.title && !hasBothLanguages(winEx.title)) {
+        issues.push({ severity: 'error', category: 'missing_translation', code: ex.id, message: `Exercise ${ex.id} osVariants.windows.title must be bilingual` });
+      }
+      if (winEx.hints && winEx.hints.some((h) => !hasBothLanguages(h))) {
+        issues.push({ severity: 'error', category: 'missing_translation', code: ex.id, message: `Exercise ${ex.id} osVariants.windows.hints must be bilingual` });
+      }
     }
   }
 
@@ -804,6 +896,18 @@ export function validateSingleLessonDraft(
       path: 'nextLabSlug',
       message: `Invalid nextLabSlug "${lesson.nextLabSlug}"`,
     });
+  }
+  if (lesson.osAdaptive) {
+    const winLesson = lesson.osVariants?.windows;
+    if (!winLesson || !hasBothLanguages(winLesson.title) || !hasBothLanguages(winLesson.subtitle)) {
+      issues.push({
+        severity: 'error',
+        category: 'missing_translation',
+        code: lesson.slug,
+        path: 'osVariants.windows',
+        message: `OS-adaptive lesson ${lesson.slug} must provide bilingual osVariants.windows title and subtitle`,
+      });
+    }
   }
   validateLessonBlocks(lesson, existingContext, new Set(), issues);
   return issues;

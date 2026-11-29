@@ -6,6 +6,10 @@ import {
   AttemptRecord,
   ProjectProgress,
   ReviewSchedulerConfig,
+  OsTrack,
+  WindowsShellPreference,
+  ShellMode,
+  LearnerOsProfile,
 } from '../types/academy';
 import {
   createDefaultLearnerState,
@@ -17,6 +21,7 @@ import {
   createAttemptHistoryEntry,
 } from '../state/learnerStore';
 import { sanitizeReviewConfig } from '../engine/reviewEngine';
+import { getEffectiveShellMode } from '../engine/osContentResolver';
 import { AIB100_LAB_EXERCISES_ORDER } from '../data/terminalExercises';
 
 interface AcademyContextValue {
@@ -31,6 +36,14 @@ interface AcademyContextValue {
   route: string;
   navigate: (to: string) => void;
   learner: LearnerState;
+  osProfile: LearnerOsProfile;
+  effectiveShellMode: ShellMode;
+  setOsTrack: (track: OsTrack) => void;
+  setWindowsMode: (mode: WindowsShellPreference) => void;
+  completeOsOnboarding: (track: OsTrack, windowsMode?: WindowsShellPreference) => void;
+  reopenOsOnboarding: () => void;
+  commandPaletteOpen: boolean;
+  setCommandPaletteOpen: (open: boolean) => void;
   markLessonOpened: (lessonSlug: string) => void;
   markBlockCompleted: (lessonSlug: string, blockId: string) => void;
   setLastLessonBlock: (lessonSlug: string, index: number) => void;
@@ -80,8 +93,38 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   });
 
-  const [route, setRoute] = useState<string>(() => window.location.pathname || '/');
-  const [learner, setLearner] = useState<LearnerState>(() => loadLearnerState());
+  const [route, setRoute] = useState<string>(() => window.location.pathname + window.location.search || '/');
+  const [learner, setLearner] = useState<LearnerState>(() => {
+    const loaded = loadLearnerState();
+    // Respect ?autostart=1 for immediate entry in automated verification or deep links
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('autostart') === '1' && !loaded.osProfile.onboardingCompleted) {
+        const trackParam = params.get('os') === 'windows' ? 'windows' : 'linux';
+        const next: LearnerState = {
+          ...loaded,
+          osProfile: {
+            ...loaded.osProfile,
+            track: trackParam,
+            onboardingCompleted: true,
+            selectedAt: Date.now(),
+          },
+        };
+        saveLearnerState(next);
+        try {
+          window.localStorage.setItem('ai_eng_os_track', trackParam);
+        } catch {
+          // ignore
+        }
+        return next;
+      }
+    } catch {
+      // ignore
+    }
+    return loaded;
+  });
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+
   const learnerRef = useRef<LearnerState>(learner);
   learnerRef.current = learner;
   const suppressPrefSaveRef = useRef(false);
@@ -130,31 +173,44 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     const onPopState = () => {
-      setRoute(window.location.pathname || '/');
+      setRoute(window.location.pathname + window.location.search || '/');
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Global Cmd+K / Ctrl+K shortcut for Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   useEffect(() => {
     const base = 'AI Engineering Academy';
-    if (route === '/' || route === '') {
+    const pathnameOnly = route.split('?')[0] || '/';
+    if (pathnameOnly === '/' || pathnameOnly === '') {
       document.title = lang === 'ar' ? `${base} — منصة تعليم هندسة الذكاء الاصطناعي` : base;
-    } else if (route.startsWith('/learn') || route.startsWith('/course/')) {
+    } else if (pathnameOnly.startsWith('/learn') || pathnameOnly.startsWith('/course/')) {
       document.title = lang === 'ar' ? `خريطة المنهج | ${base}` : `Curriculum Map | ${base}`;
-    } else if (route.startsWith('/lesson/')) {
+    } else if (pathnameOnly.startsWith('/lesson/')) {
       document.title = lang === 'ar' ? `الدرس التفاعلي | ${base}` : `Lesson Player | ${base}`;
-    } else if (route.startsWith('/lab/')) {
+    } else if (pathnameOnly.startsWith('/lab/')) {
       document.title = lang === 'ar' ? `المختبر التفاعلي | ${base}` : `Interactive Lab | ${base}`;
-    } else if (route.startsWith('/review')) {
+    } else if (pathnameOnly.startsWith('/review')) {
       document.title = lang === 'ar' ? `المراجعة ونقاط التحقق | ${base}` : `Checkpoints & Review | ${base}`;
-    } else if (route.startsWith('/projects')) {
+    } else if (pathnameOnly.startsWith('/projects')) {
       document.title = lang === 'ar' ? `المشاريع الهندسية | ${base}` : `Projects | ${base}`;
-    } else if (route.startsWith('/dashboard')) {
+    } else if (pathnameOnly.startsWith('/dashboard')) {
       document.title = lang === 'ar' ? `لوحة التعلم | ${base}` : `Dashboard | ${base}`;
-    } else if (route.startsWith('/profile')) {
+    } else if (pathnameOnly.startsWith('/profile')) {
       document.title = lang === 'ar' ? `الإعدادات | ${base}` : `Settings | ${base}`;
-    } else if (route.startsWith('/author')) {
+    } else if (pathnameOnly.startsWith('/author')) {
       document.title = lang === 'ar' ? `استوديو التأليف والمعاينة | ${base}` : `Author & Preview Studio | ${base}`;
     }
   }, [route, lang]);
@@ -170,6 +226,7 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [route, reducedMotion]);
 
   const updateLearner = useCallback((updater: (prev: LearnerState) => LearnerState) => {
+    suppressPrefSaveRef.current = false;
     setLearner((prev) => {
       const next = updater(prev);
       learnerRef.current = next;
@@ -177,6 +234,66 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return next;
     });
   }, []);
+
+  const setOsTrack = useCallback((track: OsTrack) => {
+    try {
+      window.localStorage.setItem('ai_eng_os_track', track);
+    } catch {
+      // ignore
+    }
+    updateLearner((prev) => ({
+      ...prev,
+      osProfile: {
+        ...prev.osProfile,
+        track,
+        onboardingCompleted: true,
+        selectedAt: Date.now(),
+      },
+    }));
+  }, [updateLearner]);
+
+  const setWindowsMode = useCallback((windowsMode: WindowsShellPreference) => {
+    updateLearner((prev) => ({
+      ...prev,
+      osProfile: {
+        ...prev.osProfile,
+        track: 'windows',
+        windowsMode,
+        onboardingCompleted: true,
+        selectedAt: Date.now(),
+      },
+    }));
+  }, [updateLearner]);
+
+  const completeOsOnboarding = useCallback(
+    (track: OsTrack, windowsMode: WindowsShellPreference = 'powershell_with_wsl_bridge') => {
+      try {
+        window.localStorage.setItem('ai_eng_os_track', track);
+      } catch {
+        // ignore
+      }
+      updateLearner((prev) => ({
+        ...prev,
+        osProfile: {
+          track,
+          windowsMode: track === 'windows' ? windowsMode : prev.osProfile.windowsMode,
+          onboardingCompleted: true,
+          selectedAt: Date.now(),
+        },
+      }));
+    },
+    [updateLearner]
+  );
+
+  const reopenOsOnboarding = useCallback(() => {
+    updateLearner((prev) => ({
+      ...prev,
+      osProfile: {
+        ...prev.osProfile,
+        onboardingCompleted: false,
+      },
+    }));
+  }, [updateLearner]);
 
   const markLessonOpened = useCallback((lessonSlug: string) => {
     updateLearner((prev) => {
@@ -383,15 +500,20 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [updateLearner]);
 
   const resetAllProgress = useCallback(() => {
+    const currentOsProfile = learnerRef.current.osProfile;
     clearLearnerState();
-    const fresh = createDefaultLearnerState();
+    const fresh: LearnerState = {
+      ...createDefaultLearnerState(currentOsProfile.onboardingCompleted),
+      osProfile: currentOsProfile,
+    };
     learnerRef.current = fresh;
+    saveLearnerState(fresh);
     setLearner(fresh);
   }, []);
 
   const deleteAllLocalData = useCallback(() => {
     suppressPrefSaveRef.current = true;
-    const fresh = createDefaultLearnerState();
+    const fresh = createDefaultLearnerState(true);
     learnerRef.current = fresh;
     setLearner(fresh);
     setLangState('ar');
@@ -425,6 +547,11 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setReducedMotionState(v);
   }, []);
 
+  const effectiveShellMode = getEffectiveShellMode(
+    learner.osProfile.track,
+    learner.osProfile.windowsMode
+  );
+
   return (
     <AcademyContext.Provider
       value={{
@@ -439,6 +566,14 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         route,
         navigate,
         learner,
+        osProfile: learner.osProfile,
+        effectiveShellMode,
+        setOsTrack,
+        setWindowsMode,
+        completeOsOnboarding,
+        reopenOsOnboarding,
+        commandPaletteOpen,
+        setCommandPaletteOpen,
         markLessonOpened,
         markBlockCompleted,
         setLastLessonBlock,

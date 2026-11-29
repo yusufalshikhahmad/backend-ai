@@ -1,7 +1,8 @@
 import { TerminalExercise } from '../types/academy';
 import { INITIAL_CWD } from '../engine/terminalFs';
+import { hydrateExercisesWithOsVariants } from './aib100WindowsVariants';
 
-export const TERMINAL_EXERCISES: Record<string, TerminalExercise> = {
+const RAW_TERMINAL_EXERCISES: Record<string, TerminalExercise> = {
   'ex-aib100-nav-tree': {
     id: 'ex-aib100-nav-tree',
     courseCode: 'AIB-100',
@@ -38,7 +39,9 @@ export const TERMINAL_EXERCISES: Record<string, TerminalExercise> = {
     initialEnv: {},
     validationRules: {
       requiredFiles: ['/home/engineer/ai-backend/services/agent-worker/README.md'],
-      requiredCommands: ['ls -la'],
+      requiredCommandGroups: [
+        ['ls -la', 'ls -al', 'get-childitem -force', 'gci -force', 'ls -force', 'dir -force'],
+      ],
     },
   },
   'ex-aib100-env-config': {
@@ -127,7 +130,7 @@ export const TERMINAL_EXERCISES: Record<string, TerminalExercise> = {
         { path: '/home/engineer/ai-backend/.env', mode: '600' },
         { path: '/home/engineer/ai-backend/scripts/start.sh', mode: '755' },
       ],
-      requiredCommands: ['grep ERROR'],
+      requiredCommandGroups: [['grep error', 'select-string', 'sls']],
     },
   },
   'ex-aib100-debug-crash': {
@@ -174,10 +177,13 @@ export const TERMINAL_EXERCISES: Record<string, TerminalExercise> = {
     validationRules: {
       requiredModes: [{ path: '/home/engineer/ai-backend/.env', mode: '600' }],
       requiredEnv: { MODEL_API_KEY: 'local-dev-key' },
-      requiredCommands: ['ps'],
+      requiredCommandGroups: [['ps', 'get-process', 'gps']],
     },
   },
 };
+
+export const TERMINAL_EXERCISES: Record<string, TerminalExercise> =
+  hydrateExercisesWithOsVariants(RAW_TERMINAL_EXERCISES);
 
 export const AIB100_LAB_EXERCISES_ORDER: string[] = [
   'ex-aib100-nav-tree',

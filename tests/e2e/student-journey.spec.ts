@@ -12,8 +12,8 @@ test.describe('Full Student Journey & State Integrity', () => {
       errors.push(`pageerror: ${err.message}`);
     });
 
-    // 1. Start on Home, switch to English for deterministic assertions, navigate to Curriculum -> AIB-100 -> Lesson 1
-    await page.goto('/');
+    // 1. Start on Home (skip first-visit OS onboarding via ?autostart=1), switch to English, navigate to Curriculum -> AIB-100 -> Lesson 1
+    await page.goto('/?autostart=1');
     await page.getByRole('button', { name: 'Switch to English (LTR)' }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 
@@ -146,16 +146,18 @@ test.describe('Full Student Journey & State Integrity', () => {
       lang: window.localStorage.getItem('ai_eng_lang'),
       theme: window.localStorage.getItem('ai_eng_theme'),
       motion: window.localStorage.getItem('ai_eng_reduced_motion'),
+      osTrack: window.localStorage.getItem('ai_eng_os_track'),
     }));
     expect(keysRemaining).toEqual({
       state: null,
       lang: null,
       theme: null,
       motion: null,
+      osTrack: null,
     });
 
     // 13. 404 route and Back/Forward history safety
-    await page.goto('/lesson/non-existent-lesson-slug');
+    await page.goto('/lesson/non-existent-lesson-slug?autostart=1');
     await expect(page.getByRole('heading', { name: /الدرس المطلوب غير موجود|Lesson Not Found/i })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/profile$/);

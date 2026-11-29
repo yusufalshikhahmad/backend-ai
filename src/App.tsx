@@ -3,6 +3,8 @@ import { AcademyProvider, useAcademy } from './context/AcademyContext';
 import { Navbar } from './components/Navbar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { NotFoundState } from './components/NotFoundState';
+import { OsOnboardingScreen } from './components/OsOnboardingScreen';
+import { CommandPalette } from './components/CommandPalette';
 import { HomePage } from './pages/HomePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { CurriculumMapPage } from './pages/CurriculumMapPage';
@@ -14,7 +16,16 @@ import { ProfilePage } from './pages/ProfilePage';
 import { AuthorPreviewPage } from './pages/AuthorPreviewPage';
 
 const AppRouter: React.FC = () => {
-  const { route, lang, navigate } = useAcademy();
+  const { route, lang, navigate, osProfile } = useAcademy();
+
+  // First-visit OS Selection Canvas before entering the academy
+  if (!osProfile.onboardingCompleted) {
+    return (
+      <ErrorBoundary>
+        <OsOnboardingScreen />
+      </ErrorBoundary>
+    );
+  }
 
   const renderPage = () => {
     const pathnameOnly = route.split('?')[0] || '/';
@@ -71,8 +82,8 @@ const AppRouter: React.FC = () => {
         lang={lang}
         titleAr="الصفحة المطلوبة غير موجودة"
         titleEn="Page Not Found"
-        descriptionAr={`المسار "${route}" غير متاح في هذه النسخة الأولية (Prototype 0.3).`}
-        descriptionEn={`The route "${route}" does not exist in this prototype.`}
+        descriptionAr={`المسار "${route}" غير متاح في هذه النسخة.`}
+        descriptionEn={`The route "${route}" does not exist.`}
         primaryCtaPath="/"
         primaryCtaAr="العودة إلى الرئيسية"
         primaryCtaEn="Return Home"
@@ -86,6 +97,7 @@ const AppRouter: React.FC = () => {
         {lang === 'ar' ? 'تخطي إلى المحتوى الرئيسي' : 'Skip to main content'}
       </a>
       <Navbar />
+      <CommandPalette />
       <ErrorBoundary>
         <div id="main-content" tabIndex={-1} className="flex-1 outline-none">
           {renderPage()}
@@ -99,8 +111,10 @@ const AppRouter: React.FC = () => {
           color: 'var(--color-text-muted)',
         }}
       >
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-2">
-          <span className="ltr-isolate font-mono">AI Engineering Academy • Prototype 0.3 (Stage 3 Learning Engine)</span>
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-2">
+          <span className="ltr-isolate font-mono">
+            AI Engineering Academy · Linux &amp; Windows/WSL2
+          </span>
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
@@ -112,8 +126,8 @@ const AppRouter: React.FC = () => {
             </button>
             <span>
               {lang === 'ar'
-                ? 'الطرفية والتقدّم يعملان محلياً في المتصفح (Safe Sandbox & localStorage)'
-                : 'Terminal sandbox & progress run locally in-browser (no arbitrary shell)'}
+                ? 'محاكي الطرفية والتقدّم يعملان محلياً في المتصفح بأمان'
+                : 'Terminal sandbox & progress run safely in-browser'}
             </span>
           </div>
         </div>

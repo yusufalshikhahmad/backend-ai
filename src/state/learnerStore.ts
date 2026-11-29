@@ -2,6 +2,7 @@ import {
   AttemptHistoryEntry,
   Course,
   CourseEvaluation,
+  LearnerOsProfile,
   LearnerState,
 } from '../types/academy';
 import { COURSES } from '../data/curriculum';
@@ -21,12 +22,23 @@ export const PREFERENCE_STORAGE_KEYS = [
   'ai_eng_lang',
   'ai_eng_theme',
   'ai_eng_reduced_motion',
+  'ai_eng_os_track',
 ] as const;
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
-export function createDefaultLearnerState(): LearnerState {
+export function createDefaultOsProfile(onboardingCompleted = false): LearnerOsProfile {
+  return {
+    track: 'linux',
+    windowsMode: 'powershell_with_wsl_bridge',
+    onboardingCompleted,
+    selectedAt: null,
+  };
+}
+
+export function createDefaultLearnerState(onboardingCompleted = false): LearnerState {
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
+    osProfile: createDefaultOsProfile(onboardingCompleted),
     completedBlockIds: {},
     openedLessons: {},
     lastVisitedLessonSlug: 'aib-100-linux-files-terminal',
@@ -42,22 +54,23 @@ export function createDefaultLearnerState(): LearnerState {
   };
 }
 
-export const DEFAULT_LEARNER_STATE: LearnerState = createDefaultLearnerState();
+export const DEFAULT_LEARNER_STATE: LearnerState = createDefaultLearnerState(false);
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 /**
- * Pure schema validator & migrator (v1/v2 -> v3 versioned).
- * Recovers gracefully from corrupted/partial JSON without crashing.
+ * Pure schema validator & migrator (v1/v2/v3 -> v4 versioned with OS profile).
+ * Existing v1-v3 learners keep their progress seamlessly with onboardingCompleted=true
+ * (so we never abruptly interrupt returning students), while fresh profiles start with onboardingCompleted=false.
  */
 export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
-  if (!raw) return createDefaultLearnerState();
+  if (!raw) return createDefaultLearnerState(false);
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!isPlainObject(parsed)) {
-      return createDefaultLearnerState();
+      return createDefaultLearnerState(false);
     }
 
     const completedBlockIds: Record<string, string[]> = {};
@@ -177,8 +190,35 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
       }
     }
 
+    // Parse or migrate osProfile safely
+    const rawVersion = typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 1;
+    let osProfile: LearnerOsProfile;
+    if (isPlainObject(parsed.osProfile)) {
+      const track = parsed.osProfile.track === 'windows' ? 'windows' : 'linux';
+      const windowsMode =
+        parsed.osProfile.windowsMode === 'wsl2_ubuntu'
+          ? 'wsl2_ubuntu'
+          : 'powershell_with_wsl_bridge';
+      osProfile = {
+        track,
+        windowsMode,
+        onboardingCompleted:
+          typeof parsed.osProfile.onboardingCompleted === 'boolean'
+            ? parsed.osProfile.onboardingCompleted
+            : true,
+        selectedAt:
+          typeof parsed.osProfile.selectedAt === 'number' && Number.isFinite(parsed.osProfile.selectedAt)
+            ? parsed.osProfile.selectedAt
+            : null,
+      };
+    } else {
+      // Legacy v1/v2/v3 record existed in storage -> migrate silently without blocking returning user
+      osProfile = createDefaultOsProfile(rawVersion < CURRENT_SCHEMA_VERSION);
+    }
+
     return {
       schemaVersion: CURRENT_SCHEMA_VERSION,
+      osProfile,
       completedBlockIds,
       openedLessons,
       lastVisitedLessonSlug:
@@ -196,7 +236,7 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
       demoReviewLoaded: Boolean(parsed.demoReviewLoaded),
     };
   } catch {
-    return createDefaultLearnerState();
+    return createDefaultLearnerState(false);
   }
 }
 
@@ -209,7 +249,7 @@ export function loadLearnerState(): LearnerState {
     }
     return migrated;
   } catch {
-    return createDefaultLearnerState();
+    return createDefaultLearnerState(false);
   }
 }
 

@@ -11,11 +11,23 @@ import {
   Languages,
   Menu,
   X,
+  Search,
+  Monitor,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 
 export const Navbar: React.FC = () => {
-  const { lang, toggleLang, theme, toggleTheme, route, navigate } = useAcademy();
+  const {
+    lang,
+    toggleLang,
+    theme,
+    toggleTheme,
+    osProfile,
+    setOsTrack,
+    setCommandPaletteOpen,
+    route,
+    navigate,
+  } = useAcademy();
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -69,38 +81,42 @@ export const Navbar: React.FC = () => {
     navigate(path);
   };
 
+  const toggleOsQuick = () => {
+    setOsTrack(osProfile.track === 'linux' ? 'windows' : 'linux');
+  };
+
   return (
     <header
       className="sticky top-0 z-40 border-b backdrop-blur-md"
       style={{
-        backgroundColor: theme === 'dark' ? 'rgba(11, 13, 18, 0.86)' : 'rgba(245, 247, 251, 0.9)',
+        backgroundColor: theme === 'dark' ? 'rgba(10, 13, 18, 0.9)' : 'rgba(248, 250, 252, 0.92)',
         borderColor: 'var(--color-border)',
       }}
     >
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4 sm:px-6">
-        {/* Brand */}
+      <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-2 px-4 sm:px-6">
+        {/* Zone 1: Brand Wordmark */}
         <button
           type="button"
           onClick={() => handleNav('/')}
-          className="flex min-h-[44px] items-center gap-3 rounded-xl px-2 text-start transition-opacity hover:opacity-90"
+          className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-1.5 text-start transition-opacity hover:opacity-90"
         >
           <span
             aria-hidden="true"
-            className="brand-gradient-bg flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-[#07111D]"
+            className="brand-mark-bg flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold"
           >
             AE
           </span>
-          <span className="flex flex-col">
-            <span className="ltr-isolate whitespace-nowrap text-xs font-bold tracking-tight sm:text-base" style={{ color: 'var(--color-text-primary)' }}>
-              AI Engineering Academy
-            </span>
+          <span className="ltr-isolate whitespace-nowrap text-xs font-bold tracking-tight sm:text-sm" style={{ color: 'var(--color-text-primary)' }}>
+            AI Engineering Academy
           </span>
         </button>
 
-        {/* Desktop Nav */}
-        <nav aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'} className="hidden items-center gap-1 lg:flex">
+        {/* Zone 2: Primary Text Navigation (5 crisp links with underline active state) */}
+        <nav
+          aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'}
+          className="hidden h-full items-center gap-1 lg:flex"
+        >
           {navItems.map((item) => {
-            const Icon = item.icon;
             const active = item.match(route);
             return (
               <button
@@ -108,28 +124,81 @@ export const Navbar: React.FC = () => {
                 type="button"
                 onClick={() => handleNav(item.path)}
                 aria-current={active ? 'page' : undefined}
-                className="flex min-h-[44px] items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors"
+                className="relative flex h-full items-center px-3.5 text-sm font-semibold transition-colors"
                 style={{
-                  backgroundColor: active ? 'var(--color-surface-2)' : 'transparent',
                   color: active ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
-                  border: active ? '1px solid var(--color-border)' : '1px solid transparent',
                 }}
               >
-                <Icon className="h-4 w-4 shrink-0" style={{ color: active ? 'var(--color-accent-text)' : 'currentColor' }} />
                 <span>{item.label}</span>
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-3 bottom-0 h-0.5 rounded-full"
+                    style={{ backgroundColor: 'var(--color-action-primary)' }}
+                  />
+                )}
               </button>
             );
           })}
         </nav>
 
-        {/* Actions */}
+        {/* Zone 3: Focused Studio Utility Controls */}
         <div className="flex items-center gap-1.5">
+          {/* Command Palette Trigger */}
+          <button
+            type="button"
+            data-testid="navbar-command-palette-btn"
+            onClick={() => setCommandPaletteOpen(true)}
+            aria-label={lang === 'ar' ? 'فتح لوحة الأوامر والترجمة (Ctrl+K)' : 'Open Command Palette & Translator (Ctrl+K)'}
+            className="hidden min-h-[40px] items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-colors md:inline-flex"
+            style={{
+              backgroundColor: 'var(--color-surface-1)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-text-secondary)',
+            }}
+          >
+            <Search className="h-3.5 w-3.5" />
+            <span className="ltr-isolate font-mono text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+              ⌘K
+            </span>
+          </button>
+
+          {/* Compact OS Track Toggle */}
+          <button
+            type="button"
+            data-testid="navbar-os-toggle"
+            onClick={toggleOsQuick}
+            aria-label={
+              osProfile.track === 'linux'
+                ? lang === 'ar'
+                  ? 'المسار النشط: Linux — اضغط للتبديل إلى Windows'
+                  : 'Active track: Linux — click to switch to Windows'
+                : lang === 'ar'
+                  ? 'المسار النشط: Windows — اضغط للتبديل إلى Linux'
+                  : 'Active track: Windows — click to switch to Linux'
+            }
+            title={osProfile.track === 'linux' ? 'Linux (Bash)' : 'Windows (PowerShell 7 + WSL2)'}
+            className="hidden min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors sm:inline-flex"
+            style={{
+              backgroundColor: 'var(--color-surface-1)',
+              borderColor: 'var(--color-border)',
+              color: osProfile.track === 'linux' ? 'var(--color-os-linux)' : 'var(--color-os-windows)',
+            }}
+          >
+            {osProfile.track === 'linux' ? (
+              <Terminal className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <Monitor className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className="ltr-isolate">{osProfile.track === 'linux' ? 'Linux' : 'Windows'}</span>
+          </button>
+
           <button
             type="button"
             onClick={toggleLang}
             aria-label={lang === 'ar' ? 'Switch to English (LTR)' : 'التبديل إلى العربية (RTL)'}
             title={lang === 'ar' ? 'English' : 'العربية'}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors"
             style={{
               backgroundColor: 'var(--color-surface-1)',
               borderColor: 'var(--color-border)',
@@ -152,7 +221,7 @@ export const Navbar: React.FC = () => {
                   ? 'التبديل إلى المظهر الداكن'
                   : 'Switch to dark theme'
             }
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border transition-colors"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border transition-colors"
             style={{
               backgroundColor: 'var(--color-surface-1)',
               borderColor: 'var(--color-border)',
@@ -167,7 +236,7 @@ export const Navbar: React.FC = () => {
             onClick={() => handleNav('/profile')}
             aria-label={lang === 'ar' ? 'الإعدادات والتفضيلات' : 'Settings & accessibility'}
             aria-current={route === '/profile' ? 'page' : undefined}
-            className="hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border transition-colors sm:flex"
+            className="hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border transition-colors sm:flex"
             style={{
               backgroundColor: route === '/profile' ? 'var(--color-surface-2)' : 'var(--color-surface-1)',
               borderColor: route === '/profile' ? 'var(--color-border-strong)' : 'var(--color-border)',
@@ -183,7 +252,7 @@ export const Navbar: React.FC = () => {
             onClick={() => setMobileOpen((o) => !o)}
             aria-expanded={mobileOpen}
             aria-label={lang === 'ar' ? 'قائمة التنقل' : 'Navigation menu'}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border lg:hidden"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border lg:hidden"
             style={{
               backgroundColor: 'var(--color-surface-1)',
               borderColor: 'var(--color-border)',
@@ -214,7 +283,7 @@ export const Navbar: React.FC = () => {
                   type="button"
                   onClick={() => handleNav(item.path)}
                   aria-current={active ? 'page' : undefined}
-                  className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm font-medium"
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-sm font-medium"
                   style={{
                     backgroundColor: active ? 'var(--color-surface-2)' : 'transparent',
                     color: active ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
@@ -225,11 +294,46 @@ export const Navbar: React.FC = () => {
                 </button>
               );
             })}
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                setCommandPaletteOpen(true);
+              }}
+              className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-sm font-medium"
+              style={{ color: 'var(--color-text-secondary)' }}
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span>{lang === 'ar' ? 'البحث ومترجم الأوامر (⌘K)' : 'Search & Command Translator (⌘K)'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleOsQuick}
+              className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm font-medium"
+              style={{
+                color: osProfile.track === 'linux' ? 'var(--color-os-linux)' : 'var(--color-os-windows)',
+              }}
+            >
+              <span className="flex items-center gap-3">
+                {osProfile.track === 'linux' ? <Terminal className="h-4 w-4" /> : <Monitor className="h-4 w-4" />}
+                <span>
+                  {lang === 'ar'
+                    ? `نظام الدراسة: ${osProfile.track === 'linux' ? 'Linux (Bash)' : 'Windows (PowerShell)'}`
+                    : `OS Track: ${osProfile.track === 'linux' ? 'Linux (Bash)' : 'Windows (PowerShell)'}`}
+                </span>
+              </span>
+              <span className="text-xs underline" style={{ color: 'var(--color-text-muted)' }}>
+                {lang === 'ar' ? 'تبديل' : 'Switch'}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => handleNav('/profile')}
               aria-current={route === '/profile' ? 'page' : undefined}
-              className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm font-medium"
+              className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-sm font-medium"
               style={{
                 backgroundColor: route === '/profile' ? 'var(--color-surface-2)' : 'transparent',
                 color: route === '/profile' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',

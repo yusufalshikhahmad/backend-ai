@@ -1,72 +1,85 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Precision Engineering Studio — 60-30-10 Design Tokens (M1.2) */
 :root,
 html.dark {
-  --color-canvas: #0B0D12;
-  --color-surface-1: #11151D;
-  --color-surface-2: #171D27;
-  --color-surface-3: #202938;
-  --color-border: #273242;
-  --color-border-strong: #33465C;
-  --color-text-primary: #F4F7FC;
-  --color-text-secondary: #B2BECE;
-  --color-text-muted: #8593A7;
-  --color-cyan: #36D6F4;
-  --color-blue: #4C8DFF;
-  --color-violet: #8C78FF;
-  --color-action-primary: #36D6F4;
-  --color-action-primary-fg: #07111D;
-  --color-accent-text: #67E8F9;
-  --color-success: #42C98A;
-  --color-success-bg: rgba(66, 201, 138, 0.12);
-  --color-warning: #F3B65C;
-  --color-warning-bg: rgba(243, 182, 92, 0.12);
-  --color-error: #FF6B78;
-  --color-error-bg: rgba(255, 107, 120, 0.12);
-  --color-info: #69B7FF;
-  --color-info-bg: rgba(105, 183, 255, 0.12);
-  --color-focus-ring: #36D6F4;
-  --composer-glow: 0 0 0 1px rgba(54, 214, 244, 0.18), 0 20px 50px -20px rgba(76, 141, 255, 0.25);
-  --grid-line: rgba(39, 50, 66, 0.35);
+  --color-canvas: #0A0D12;
+  --color-surface-1: #11161F;
+  --color-surface-2: #171E2B;
+  --color-surface-3: #1F2937;
+  --color-border: #263244;
+  --color-border-strong: #374963;
+  --color-text-primary: #F8FAFC;
+  --color-text-secondary: #B6C2D2;
+  --color-text-muted: #8B9BB0;
+  --color-cyan: #22D3EE;
+  --color-blue: #38BDF8;
+  --color-violet: #64748B;
+  --color-action-primary: #22D3EE;
+  --color-action-primary-fg: #04131C;
+  --color-accent-text: #38BDF8;
+  --color-os-linux: #34D399;
+  --color-os-linux-bg: rgba(52, 211, 153, 0.12);
+  --color-os-windows: #60A5FA;
+  --color-os-windows-bg: rgba(96, 165, 250, 0.14);
+  --color-success: #34D399;
+  --color-success-bg: rgba(52, 211, 153, 0.12);
+  --color-warning: #F5B951;
+  --color-warning-bg: rgba(245, 185, 81, 0.12);
+  --color-error: #F87171;
+  --color-error-bg: rgba(248, 113, 113, 0.12);
+  --color-info: #60A5FA;
+  --color-info-bg: rgba(96, 165, 250, 0.12);
+  --color-focus-ring: #22D3EE;
+  --composer-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 48px -24px rgba(0, 0, 0, 0.65);
+  --grid-line: rgba(38, 50, 68, 0.28);
 }
 
 html.light {
-  --color-canvas: #F5F7FB;
+  --color-canvas: #F8FAFC;
   --color-surface-1: #FFFFFF;
-  --color-surface-2: #EDF1F7;
-  --color-surface-3: #E3EAF4;
-  --color-border: #D5DDE8;
-  --color-border-strong: #B4C2D4;
-  --color-text-primary: #111827;
-  --color-text-secondary: #475569;
+  --color-surface-2: #F1F5F9;
+  --color-surface-3: #E2E8F0;
+  --color-border: #CBD5E1;
+  --color-border-strong: #94A3B8;
+  --color-text-primary: #0F172A;
+  --color-text-secondary: #334155;
   --color-text-muted: #475569;
   --color-cyan: #0369A1;
-  --color-blue: #2563EB;
-  --color-violet: #6D28D9;
+  --color-blue: #0284C7;
+  --color-violet: #475569;
   --color-action-primary: #0369A1;
   --color-action-primary-fg: #FFFFFF;
   --color-accent-text: #0369A1;
-  --color-success: #166534;
-  --color-success-bg: rgba(21, 128, 61, 0.1);
+  --color-os-linux: #047857;
+  --color-os-linux-bg: rgba(4, 120, 87, 0.1);
+  --color-os-windows: #1D4ED8;
+  --color-os-windows-bg: rgba(29, 78, 216, 0.1);
+  --color-success: #047857;
+  --color-success-bg: rgba(4, 120, 87, 0.1);
   --color-warning: #92400E;
-  --color-warning-bg: rgba(180, 83, 9, 0.1);
+  --color-warning-bg: rgba(146, 64, 14, 0.1);
   --color-error: #B91C1C;
   --color-error-bg: rgba(185, 28, 28, 0.1);
   --color-info: #1D4ED8;
   --color-info-bg: rgba(29, 78, 216, 0.1);
   --color-focus-ring: #0369A1;
-  --composer-glow: 0 0 0 1px rgba(37, 99, 235, 0.14), 0 18px 40px -20px rgba(15, 23, 42, 0.14);
-  --grid-line: rgba(180, 194, 212, 0.35);
+  --composer-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 18px 40px -24px rgba(15, 23, 42, 0.12);
+  --grid-line: rgba(148, 163, 184, 0.24);
 }
 
 @layer base {
   html {
     background-color: var(--color-canvas);
     color: var(--color-text-primary);
-    font-family: "IBM Plex Sans Arabic", "Inter", system-ui, -apple-system, sans-serif;
+    font-family: "IBM Plex Sans Arabic", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     scroll-behavior: smooth;
+  }
+
+  html[lang="en"] {
+    font-family: "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
   }
 
   body {
@@ -77,14 +90,23 @@ html.light {
     line-height: 1.65;
   }
 
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
   code, pre, kbd, samp, .font-mono {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
   }
 
   :focus-visible {
     outline: 2px solid var(--color-focus-ring);
     outline-offset: 2px;
   }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 .ltr-isolate {
@@ -114,38 +136,25 @@ html.light {
   background-image:
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 80px 80px;
+  background-size: 72px 72px;
 }
 
-.gradient-border-composer {
-  position: relative;
+/* Clean Precision Studio Composer Container (no purple neon glow) */
+.studio-composer {
   background: var(--color-surface-1);
-  border-radius: 24px;
-  box-shadow: var(--composer-glow);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 16px;
+  box-shadow: var(--composer-shadow);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
-.gradient-border-composer::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: 1.5px;
-  border-radius: 24px;
-  background: linear-gradient(120deg, var(--color-cyan), var(--color-blue) 55%, var(--color-violet));
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
+.studio-composer:focus-within {
+  border-color: var(--color-action-primary);
 }
 
-.brand-gradient-bg {
-  background: linear-gradient(120deg, var(--color-cyan), var(--color-blue) 55%, var(--color-violet));
-  color: #07111D;
-}
-
-html.light .brand-gradient-bg {
-  color: #FFFFFF !important;
+.brand-mark-bg {
+  background-color: var(--color-action-primary);
+  color: var(--color-action-primary-fg);
 }
 
 html.reduced-motion *,

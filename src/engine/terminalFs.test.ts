@@ -156,3 +156,79 @@ test('all 4 AIB-100 lab exercises pass evaluateExerciseGoal only after exact ste
     'export MODEL_API_KEY=local-dev-key',
   ]);
 });
+
+test('PowerShell 7 mode supports cmdlets, Windows paths, $env: variables, and cross-OS hints', () => {
+  const fs = createInitialFs();
+  const env = createInitialEnv();
+
+  const loc = executeTerminalCommand(fs, INITIAL_CWD, 'Get-Location', env, 'powershell');
+  assert.equal(loc.isError, false);
+  assert.ok(loc.output.includes('C:\\Users\\engineer\\ai-backend'));
+
+  const gci = executeTerminalCommand(fs, INITIAL_CWD, 'Get-ChildItem -Force', env, 'powershell');
+  assert.equal(gci.isError, false);
+  assert.ok(gci.output.includes('.env.example'));
+
+  const setEnv = executeTerminalCommand(fs, INITIAL_CWD, '$env:MODEL_PORT = "8080"', env, 'powershell');
+  assert.equal(setEnv.isError, false);
+  assert.equal(setEnv.nextEnv.MODEL_PORT, '8080');
+
+  const echoEnv = executeTerminalCommand(setEnv.nextFs, INITIAL_CWD, 'Write-Output $env:MODEL_PORT', setEnv.nextEnv, 'powershell');
+  assert.equal(echoEnv.output, '8080');
+
+  const pipeSearch = executeTerminalCommand(fs, INITIAL_CWD, 'Get-Content logs\\api.log | Select-String ERROR | Measure-Object -Line', env, 'powershell');
+  assert.equal(pipeSearch.isError, false);
+  assert.ok(pipeSearch.output.includes('2'));
+
+  // Cross-OS hint when Bash chmod is run inside PowerShell mode
+  const crossHint = executeTerminalCommand(fs, INITIAL_CWD, 'chmod 600 .env', env, 'powershell');
+  assert.equal(crossHint.isError, true);
+  assert.ok(crossHint.output.includes('icacls'));
+});
+
+test('all 4 AIB-100 lab exercises pass evaluateExerciseGoal in PowerShell 7 mode using Windows cmdlets', () => {
+  const runPsSequence = (exId: string, cmds: string[]) => {
+    const ex = TERMINAL_EXERCISES[exId];
+    let fs = createInitialFs(ex.initialFiles);
+    let cwd = ex.initialCwd;
+    let env = createInitialEnv(ex.initialEnv);
+    const history: string[] = [];
+
+    assert.equal(evaluateExerciseGoal({ fs, cwd, env, commandHistory: history }, ex.validationRules), false);
+
+    for (const cmd of cmds) {
+      const res = executeTerminalCommand(fs, cwd, cmd, env, 'powershell');
+      assert.equal(res.isError, false, `PowerShell command failed in ${exId}: ${cmd} -> ${res.output}`);
+      fs = res.nextFs;
+      cwd = res.nextCwd;
+      env = res.nextEnv;
+      history.push(cmd);
+    }
+
+    assert.equal(evaluateExerciseGoal({ fs, cwd, env, commandHistory: history }, ex.validationRules), true);
+  };
+
+  runPsSequence('ex-aib100-nav-tree', [
+    'Get-ChildItem -Force',
+    'New-Item -ItemType Directory -Force services\\agent-worker',
+    'New-Item services\\agent-worker\\README.md',
+  ]);
+
+  runPsSequence('ex-aib100-env-config', [
+    'Set-Content .env "MODEL_PORT=8080"',
+    '$env:MODEL_PORT = "8080"',
+  ]);
+
+  runPsSequence('ex-aib100-logs-perms', [
+    'Get-Content logs\\api.log | Select-String ERROR',
+    'icacls .env /inheritance:r /grant:r engineer:F',
+    'Set-ExecutionPolicy RemoteSigned -Scope CurrentUser',
+  ]);
+
+  runPsSequence('ex-aib100-debug-crash', [
+    'Get-Process',
+    'icacls .env /inheritance:r /grant:r engineer:F',
+    '$env:MODEL_API_KEY = "local-dev-key"',
+  ]);
+});
+

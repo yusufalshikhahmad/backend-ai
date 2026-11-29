@@ -8,32 +8,45 @@ import {
   RotateCcw,
   ChevronRight,
   ChevronLeft,
-  Sparkles,
   Layers,
-  Cpu,
+  Search,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { LESSONS, PROJECTS } from '../data/lessonsAndProjects';
 import { evaluateProjectReadiness, getAib100ProgressSummary } from '../engine/projectEvidence';
+import { resolveLessonForOs, resolveProjectForOs } from '../engine/osContentResolver';
+import { OsTrackSwitcher } from '../components/OsTrackSwitcher';
 
 type PromptMode = 'curriculum' | 'lab' | 'project';
 
 export const HomePage: React.FC = () => {
-  const { lang, navigate, learner } = useAcademy();
+  const { lang, navigate, learner, osProfile, effectiveShellMode, setCommandPaletteOpen } = useAcademy();
   const [prompt, setPrompt] = useState('');
   const [mode, setMode] = useState<PromptMode>('curriculum');
   const [suggestionBanner, setSuggestionBanner] = useState<string | null>(null);
 
   const ArrowPrimary = lang === 'ar' ? ArrowLeft : ArrowRight;
   const ChipChevron = lang === 'ar' ? ChevronLeft : ChevronRight;
+  const isWindowsPs = osProfile.track === 'windows' && effectiveShellMode === 'powershell';
 
   const chips = [
-    { id: 'linux', label: 'Linux Lab', path: '/lab/linux-aib100' },
+    {
+      id: 'shell-lab',
+      label: isWindowsPs ? 'PowerShell 7 Lab' : 'Linux Lab',
+      path: '/lab/linux-aib100',
+    },
     { id: 'python', label: 'Python', path: '/course/python-fundamentals' },
     { id: 'data', label: 'Data Engineering', path: '/course/data-engineering' },
     { id: 'rag', label: 'RAG Playground', path: '/lab/rag-playground' },
     { id: 'agents', label: 'AI Agents', path: '/lab/agent-loop' },
   ];
+
+  const aibSummary = getAib100ProgressSummary(learner, LESSONS);
+  const rawAib100Lesson = LESSONS[aibSummary.activeLessonSlug] ?? LESSONS['aib-100-linux-files-terminal'];
+  const aib100Lesson = resolveLessonForOs(rawAib100Lesson, osProfile);
+  const dueReviews = Object.values(learner.attempts).filter((a) => a.nextReviewAt <= Date.now()).length;
+  const primaryProject = resolveProjectForOs(PROJECTS[0], osProfile);
+  const primaryProjectReadiness = evaluateProjectReadiness(PROJECTS[0], learner, LESSONS);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,11 +59,28 @@ export const HomePage: React.FC = () => {
       return;
     }
 
-    if (q.includes('.env') || q.includes('env') || q.includes('secret') || q.includes('متغيرات') || q.includes('البيئة')) {
+    if (
+      q.includes('.env') ||
+      q.includes('$env:') ||
+      q.includes('env') ||
+      q.includes('secret') ||
+      q.includes('متغيرات') ||
+      q.includes('البيئة')
+    ) {
       navigate(mode === 'lab' ? '/lab/linux-aib100?ex=ex-aib100-env-config' : '/lesson/aib-100-files-env-secrets');
       return;
     }
-    if (q.includes('chmod') || q.includes('perm') || q.includes('grep') || q.includes('pipe') || q.includes('صلاحيات') || q.includes('سجلات')) {
+    if (
+      q.includes('chmod') ||
+      q.includes('icacls') ||
+      q.includes('select-string') ||
+      q.includes('executionpolicy') ||
+      q.includes('perm') ||
+      q.includes('grep') ||
+      q.includes('pipe') ||
+      q.includes('صلاحيات') ||
+      q.includes('سجلات')
+    ) {
       navigate(mode === 'lab' ? '/lab/linux-aib100?ex=ex-aib100-logs-perms' : '/lesson/aib-100-permissions-pipes-logs');
       return;
     }
@@ -64,6 +94,8 @@ export const HomePage: React.FC = () => {
     }
     if (
       q.includes('process') ||
+      q.includes('get-process') ||
+      q.includes('get-nettcpconnection') ||
       q.includes('debug') ||
       q.includes('troubleshoot') ||
       q.includes('ps ') ||
@@ -78,7 +110,19 @@ export const HomePage: React.FC = () => {
       navigate(mode === 'lab' ? '/lab/linux-aib100?ex=ex-aib100-debug-crash' : '/lesson/aib-100-local-ai-stack-debug');
       return;
     }
-    if (q.includes('linux') || q.includes('terminal') || q.includes('لينكس') || q.includes('طرفية') || q.includes('ملفات') || q.includes('aib-100')) {
+    if (
+      q.includes('linux') ||
+      q.includes('windows') ||
+      q.includes('powershell') ||
+      q.includes('wsl') ||
+      q.includes('get-childitem') ||
+      q.includes('terminal') ||
+      q.includes('لينكس') ||
+      q.includes('ويندوز') ||
+      q.includes('طرفية') ||
+      q.includes('ملفات') ||
+      q.includes('aib-100')
+    ) {
       navigate(mode === 'lab' ? '/lab/linux-aib100' : `/lesson/${aibSummary.activeLessonSlug}`);
       return;
     }
@@ -109,52 +153,36 @@ export const HomePage: React.FC = () => {
 
     setSuggestionBanner(
       lang === 'ar'
-        ? 'لم نطابق هدفك بدقة مع مسار محدد بعد — اختر أحد المسارات الجاهزة بالأسفل أو استعرض خريطة المنهج الكاملة.'
-        : 'No exact local match found for that query yet — pick one of the starter tracks below or open the full curriculum map.'
+        ? 'لم نطابق هدفك بدقة مع مسار محدد بعد — اختر أحد المسارات الجاهزة بالأسفل أو استخدم مترجم الأوامر (⌘K).'
+        : 'No exact local match found yet — pick a starter track below or press Ctrl+K to search courses and Linux ↔ Windows commands.'
     );
   };
-
-  const aibSummary = getAib100ProgressSummary(learner, LESSONS);
-  const aib100Lesson = LESSONS[aibSummary.activeLessonSlug] ?? LESSONS['aib-100-linux-files-terminal'];
-  const dueReviews = Object.values(learner.attempts).filter((a) => a.nextReviewAt <= Date.now()).length;
-  const primaryProject = PROJECTS[0];
-  const primaryProjectReadiness = evaluateProjectReadiness(primaryProject, learner, LESSONS);
 
   return (
     <main className="academy-grid-bg">
       {/* Hero & Dominant Prompt Composer */}
-      <section className="mx-auto max-w-[1000px] px-4 pb-12 pt-10 text-center sm:px-6 sm:pt-16">
-        <div
-          className="mb-6 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-medium sm:text-sm"
-          style={{
-            backgroundColor: 'var(--color-surface-1)',
-            borderColor: 'var(--color-border-strong)',
-            color: 'var(--color-text-secondary)',
-          }}
-        >
-          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--color-cyan)' }} />
-          <span>
-            {lang === 'ar'
-              ? 'رحلة تعلم هندسية • منهج AI Backend (Python on Linux)'
-              : 'Interactive Engineering Path • AI Backend (Python on Linux)'}
-          </span>
-        </div>
+      <section className="mx-auto max-w-[1000px] px-4 pb-12 pt-10 text-center sm:px-6 sm:pt-14">
+        <p className="text-xs font-medium sm:text-sm" style={{ color: 'var(--color-text-muted)' }}>
+          {lang === 'ar'
+            ? `أكاديمية هندسة AI Backend · المسار النشط: ${isWindowsPs ? 'Windows PowerShell 7 + WSL2' : 'Linux (Bash & POSIX)'}`
+            : `AI Backend Engineering Academy · Active Track: ${isWindowsPs ? 'Windows PowerShell 7 + WSL2' : 'Linux (Bash & POSIX)'}`}
+        </p>
 
         <h1
-          className="mx-auto max-w-3xl text-3xl font-bold leading-tight tracking-tight sm:text-5xl"
-          style={{ color: 'var(--color-text-primary)' }}
+          className="mx-auto mt-3 max-w-3xl text-3xl font-bold leading-tight tracking-tight sm:text-5xl"
+          style={{ color: 'var(--color-text-primary)', textWrap: 'balance' }}
         >
           {lang === 'ar' ? 'ابنِ مهاراتك في هندسة الذكاء الاصطناعي' : 'Build Real AI Backend Engineering Skills'}
         </h1>
 
-        <p className="mx-auto mt-4 max-w-2xl text-base sm:text-xl" style={{ color: 'var(--color-text-secondary)' }}>
+        <p className="mx-auto mt-4 max-w-2xl text-base sm:text-lg" style={{ color: 'var(--color-text-secondary)' }}>
           {lang === 'ar'
-            ? 'تعلم تفاعلي • مختبرات عملية • مشاريع حقيقية'
-            : 'Interactive learning • Hands-on labs • Production engineering projects'}
+            ? 'تعلم تفاعلي مكيّف لنظام تشغيلك · مختبرات عملية آمنة · مشاريع هندسية موثقة'
+            : 'OS-adaptive interactive lessons · Deterministic sandbox labs · Verified engineering projects'}
         </p>
 
         {/* Prompt Composer */}
-        <form onSubmit={handleSubmit} className="gradient-border-composer mx-auto mt-9 max-w-[820px] p-4 text-start sm:p-6">
+        <form onSubmit={handleSubmit} className="studio-composer mx-auto mt-8 max-w-[820px] p-4 text-start sm:p-6">
           <label htmlFor="home-prompt-input" className="sr-only">
             {lang === 'ar' ? 'شو حاب تتعلم أو تبني اليوم؟' : 'What would you like to learn or build today?'}
           </label>
@@ -172,18 +200,31 @@ export const HomePage: React.FC = () => {
                 handleSubmit(e);
               }
             }}
-            placeholder={lang === 'ar' ? 'شو حاب تتعلم أو تبني اليوم؟' : 'What do you want to learn or build today? (e.g. Linux paths, RAG chunking, Python...)'}
+            placeholder={
+              isWindowsPs
+                ? lang === 'ar'
+                  ? 'شو حاب تتعلم اليوم؟ (مثل: PowerShell، صلاحيات icacls، متغيرات $env، أو RAG...)'
+                  : 'What do you want to learn today? (e.g. PowerShell paths, $env secrets, WSL2, RAG...)'
+                : lang === 'ar'
+                  ? 'شو حاب تتعلم أو تبني اليوم؟ (مثل: مسارات Linux، صلاحيات chmod، أو RAG...)'
+                  : 'What do you want to learn or build today? (e.g. Linux paths, chmod permissions, RAG...)'
+            }
             className="w-full resize-none bg-transparent text-base outline-none sm:text-lg"
             style={{ color: 'var(--color-text-primary)' }}
           />
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-2">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3.5" style={{ borderColor: 'var(--color-border)' }}>
             {/* Mode Selector */}
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={lang === 'ar' ? 'نوع الوجهة' : 'Learning mode'}>
+            <div
+              className="inline-flex flex-wrap items-center gap-1 rounded-xl border p-1"
+              role="group"
+              aria-label={lang === 'ar' ? 'نوع الوجهة' : 'Learning mode'}
+              style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+            >
               {(
                 [
-                  { id: 'curriculum', ar: 'مسار المنهج', en: 'Curriculum Path' },
-                  { id: 'lab', ar: 'مختبر عملي', en: 'Interactive Lab' },
+                  { id: 'curriculum', ar: 'مسار المنهج', en: 'Curriculum' },
+                  { id: 'lab', ar: 'مختبر عملي', en: 'Lab' },
                   { id: 'project', ar: 'مشروع', en: 'Project' },
                 ] as const
               ).map((item) => {
@@ -194,10 +235,9 @@ export const HomePage: React.FC = () => {
                     type="button"
                     onClick={() => setMode(item.id)}
                     aria-pressed={selected}
-                    className="min-h-[44px] rounded-full border px-4 text-xs font-semibold transition-colors sm:text-sm"
+                    className="min-h-[38px] rounded-lg px-3.5 text-xs font-semibold transition-colors whitespace-nowrap sm:text-sm"
                     style={{
-                      backgroundColor: selected ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
-                      borderColor: selected ? 'var(--color-cyan)' : 'var(--color-border-strong)',
+                      backgroundColor: selected ? 'var(--color-surface-1)' : 'transparent',
                       color: selected ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
                     }}
                   >
@@ -210,7 +250,11 @@ export const HomePage: React.FC = () => {
             {/* Primary CTA */}
             <button
               type="submit"
-              className="brand-gradient-bg inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 text-sm font-bold text-[#07111D] transition-opacity hover:opacity-95"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-6 text-sm font-bold whitespace-nowrap transition-opacity hover:opacity-95"
+              style={{
+                backgroundColor: 'var(--color-action-primary)',
+                color: 'var(--color-action-primary-fg)',
+              }}
             >
               <span>{lang === 'ar' ? 'ابدأ رحلتك' : 'Start Journey'}</span>
               <ArrowPrimary className="h-4 w-4" />
@@ -221,7 +265,7 @@ export const HomePage: React.FC = () => {
         {suggestionBanner && (
           <div
             role="status"
-            className="mx-auto mt-4 flex max-w-[820px] flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-start text-xs sm:text-sm"
+            className="mx-auto mt-4 flex max-w-[820px] flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-start text-xs sm:text-sm"
             style={{
               backgroundColor: 'var(--color-surface-1)',
               borderColor: 'var(--color-border-strong)',
@@ -229,20 +273,31 @@ export const HomePage: React.FC = () => {
             }}
           >
             <span>{suggestionBanner}</span>
-            <button
-              type="button"
-              onClick={() => navigate('/learn')}
-              className="font-semibold underline"
-              style={{ color: 'var(--color-accent-text)' }}
-            >
-              {lang === 'ar' ? 'افتح خريطة المنهج' : 'Open Curriculum Map'}
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setCommandPaletteOpen(true)}
+                className="inline-flex items-center gap-1 font-semibold underline"
+                style={{ color: 'var(--color-accent-text)' }}
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span>{lang === 'ar' ? 'مترجم الأوامر (⌘K)' : 'Command Search (⌘K)'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/learn')}
+                className="font-semibold underline"
+                style={{ color: 'var(--color-accent-text)' }}
+              >
+                {lang === 'ar' ? 'خريطة المنهج' : 'Curriculum Map'}
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Suggestion Chips */}
+        {/* Quick Topic Links */}
         <div
-          className="mt-6 flex items-center gap-2.5 overflow-x-auto pb-2 sm:flex-wrap sm:justify-center sm:overflow-visible"
+          className="mt-5 flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:justify-center sm:overflow-visible"
           aria-label={lang === 'ar' ? 'اقتراحات سريعة' : 'Quick topic chips'}
         >
           {chips.map((chip) => (
@@ -250,53 +305,60 @@ export const HomePage: React.FC = () => {
               key={chip.id}
               type="button"
               onClick={() => navigate(chip.path)}
-              className="ltr-isolate inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-medium transition-colors hover:opacity-90 sm:text-sm"
+              className="ltr-isolate inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-medium whitespace-nowrap transition-colors hover:opacity-90 sm:text-sm"
               style={{
-                backgroundColor: 'var(--color-surface-2)',
+                backgroundColor: 'var(--color-surface-1)',
                 borderColor: 'var(--color-border)',
                 color: 'var(--color-text-primary)',
               }}
             >
               <span>{chip.label}</span>
-              <ChipChevron className="h-3.5 w-3.5 opacity-70" />
+              <ChipChevron className="h-3.5 w-3.5 opacity-60" />
             </button>
           ))}
         </div>
       </section>
 
-      {/* Below the Fold: Learning Cockpit Summary + 3 Feature Cards */}
+      {/* Below the Fold: Learning Cockpit Summary */}
       <section className="mx-auto max-w-[1200px] space-y-6 px-4 pb-16 sm:px-6">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {/* Continue Learning */}
           <div
             className="min-w-0 rounded-2xl border p-5 md:col-span-2"
-            style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
+            style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="ltr-isolate font-mono text-xs font-semibold" style={{ color: 'var(--color-accent-text)' }}>
-                AIB-100 • {lang === 'ar' ? `متابعة التعلم (${aibSummary.completedLessons}/${aibSummary.totalLessons} دروس)` : `Continue Learning (${aibSummary.completedLessons}/${aibSummary.totalLessons} lessons)`}
-              </span>
-              <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {aibSummary.completedBlocks}/{aibSummary.totalBlocks} {lang === 'ar' ? 'خطوات' : 'steps'} ({aibSummary.pct}%)
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="ltr-isolate font-mono font-semibold" style={{ color: 'var(--color-accent-text)' }}>
+                  AIB-100
+                </span>
+                <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>·</span>
+                <span className="tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
+                  {lang === 'ar'
+                    ? `${aibSummary.completedLessons}/${aibSummary.totalLessons} دروس · ${aibSummary.pct}%`
+                    : `${aibSummary.completedLessons}/${aibSummary.totalLessons} lessons · ${aibSummary.pct}%`}
+                </span>
+              </div>
+              <OsTrackSwitcher compact showCompare={false} />
             </div>
-            <h2 className="mt-2 text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>
+
+            <h2 className="mt-3 text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>
               {aib100Lesson.title[lang]}
             </h2>
             <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
               {aib100Lesson.subtitle[lang]}
             </p>
-            <div className="mt-4 h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--color-surface-3)' }}>
+            <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--color-surface-3)' }}>
               <div
-                className="brand-gradient-bg h-full rounded-full"
-                style={{ width: `${aibSummary.pct}%` }}
+                className="h-full rounded-full transition-all"
+                style={{ width: `${aibSummary.pct}%`, backgroundColor: 'var(--color-action-primary)' }}
               />
             </div>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={() => navigate(`/lesson/${aib100Lesson.slug}`)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-xs font-bold sm:text-sm"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 text-xs font-bold whitespace-nowrap sm:text-sm"
                 style={{ backgroundColor: 'var(--color-action-primary)', color: 'var(--color-action-primary-fg)' }}
               >
                 <BookOpen className="h-4 w-4" />
@@ -305,15 +367,15 @@ export const HomePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/lab/linux-aib100')}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 text-xs font-semibold sm:text-sm"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-xs font-semibold whitespace-nowrap sm:text-sm"
                 style={{
                   backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
+                  borderColor: 'var(--color-border-strong)',
                   color: 'var(--color-text-primary)',
                 }}
               >
                 <Terminal className="h-4 w-4" />
-                <span>
+                <span className="tabular-nums">
                   {lang === 'ar'
                     ? `المختبر (${aibSummary.completedExercises}/${aibSummary.totalExercises})`
                     : `Lab (${aibSummary.completedExercises}/${aibSummary.totalExercises})`}
@@ -332,9 +394,9 @@ export const HomePage: React.FC = () => {
                 <RotateCcw className="h-4 w-4" />
                 <span>{lang === 'ar' ? 'قائمة المراجعة' : 'Review Queue'}</span>
               </div>
-              <p className="mt-2 text-2xl font-bold" style={{ color: 'var(--color-text-primary)' }}>
+              <p className="mt-2 font-mono text-2xl font-bold tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
                 {dueReviews}{' '}
-                <span className="text-sm font-normal" style={{ color: 'var(--color-text-secondary)' }}>
+                <span className="font-sans text-sm font-normal" style={{ color: 'var(--color-text-secondary)' }}>
                   {lang === 'ar' ? 'مفاهيم مستحقة' : 'items due'}
                 </span>
               </p>
@@ -347,10 +409,10 @@ export const HomePage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/review')}
-              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl border px-4 text-xs font-semibold"
+              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl border px-4 text-xs font-semibold whitespace-nowrap"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
-                borderColor: 'var(--color-border)',
+                borderColor: 'var(--color-border-strong)',
                 color: 'var(--color-text-primary)',
               }}
             >
@@ -364,25 +426,25 @@ export const HomePage: React.FC = () => {
             style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
           >
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--color-violet)' }}>
+              <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--color-accent-text)' }}>
                 <FolderKanban className="h-4 w-4" />
                 <span>{lang === 'ar' ? 'المشروع النشط' : 'Active Project'}</span>
               </div>
               <h3 className="mt-2 text-base font-bold" style={{ color: 'var(--color-text-primary)' }}>
                 {primaryProject.title[lang]}
               </h3>
-              <p className="mt-1 text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-                {primaryProject.courseCode} • {primaryProjectReadiness.completedMilestonesCount}/{primaryProjectReadiness.totalMilestonesCount}{' '}
+              <p className="mt-1 text-xs tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
+                {primaryProject.courseCode} · {primaryProjectReadiness.completedMilestonesCount}/{primaryProjectReadiness.totalMilestonesCount}{' '}
                 {lang === 'ar' ? 'محطات مستوفاة' : 'milestones verified'}
               </p>
             </div>
             <button
               type="button"
               onClick={() => navigate(`/projects/${primaryProject.slug}`)}
-              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl border px-4 text-xs font-semibold"
+              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl border px-4 text-xs font-semibold whitespace-nowrap"
               style={{
                 backgroundColor: 'var(--color-surface-2)',
-                borderColor: 'var(--color-border)',
+                borderColor: 'var(--color-border-strong)',
                 color: 'var(--color-text-primary)',
               }}
             >
@@ -391,82 +453,76 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
 
-        {/* 3 Feature Cards (matching home-prompt-first.svg) */}
+        {/* Clean 3-Column Capabilities Strip (no card-in-card nesting) */}
         <h2 className="sr-only">
           {lang === 'ar' ? 'قدرات المنصة الرئيسية' : 'Core Academy Capabilities'}
         </h2>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div
+          className="grid gap-6 border-y py-6 md:grid-cols-3"
+          style={{ borderColor: 'var(--color-border)' }}
+        >
           {[
             {
-              icon: Sparkles,
-              titleAr: 'تعلم تفاعلي',
-              titleEn: 'Interactive Learning',
-              descAr: 'دروس قصيرة، رسوم توضيحية، وتوقّع المخرجات قبل كشف الإجابة.',
-              descEn: 'Short concept explanations, diagrams, and output prediction before reveal.',
+              num: '01.',
+              titleAr: 'دروس مكيّفة لنظام التشغيل',
+              titleEn: 'OS-Adaptive Interactive Lessons',
+              descAr: 'اختر Linux أو Windows (PowerShell 7 + WSL2) وتابع نفس المسار دون فقدان تقدمك.',
+              descEn: 'Learn on Linux Bash or Windows PowerShell 7 + WSL2 with 100% shared progress.',
               path: '/lesson/aib-100-linux-files-terminal',
             },
             {
-              icon: Terminal,
-              titleAr: 'مختبرات عملية آمنة',
-              titleEn: 'Safe Hands-on Labs',
-              descAr: 'جرّب أوامر Linux وتدفق RAG وحلقة الوكيل في محاكٍ معزول وآمن.',
-              descEn: 'Practice Linux commands, RAG chunking, and agent loops in deterministic sandboxes.',
+              num: '02.',
+              titleAr: 'مختبرات طرفية و RAG آمنة',
+              titleEn: 'Deterministic Sandbox Labs',
+              descAr: 'محاكي ثنائي الصدفة (Bash و PowerShell 7) مع ملعب RAG وحلقة الوكيل داخل المتصفح.',
+              descEn: 'Dual-shell Bash/PowerShell simulator plus interactive RAG and Agent tool labs.',
               path: '/lab/linux-aib100',
             },
             {
-              icon: Cpu,
-              titleAr: 'مسار هندسي متكامل',
-              titleEn: 'Structured 4-Semester Path',
-              descAr: '١٦ مقرراً من Linux و Python حتى FastAPI و RAG و MLOps ومشروع التخرج.',
-              descEn: '16 courses from Linux & Python to FastAPI, RAG, MLOps, and Capstone.',
+              num: '03.',
+              titleAr: 'خريطة اعتماديات من ١٦ مقرراً',
+              titleEn: '16-Course Dependency Map',
+              descAr: 'من أساسيات الطرفية و Python حتى FastAPI و RAG و MLOps ومشروع التخرج.',
+              descEn: 'Structured 4-semester graph from shell fundamentals to FastAPI, RAG, and MLOps.',
               path: '/learn',
             },
-          ].map((card, i) => {
-            const Icon = card.icon;
-            return (
-              <button
-                key={i}
-                type="button"
-                onClick={() => navigate(card.path)}
-                className="flex min-w-0 items-start gap-4 rounded-2xl border p-5 text-start transition-colors hover:opacity-95"
-                style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
-              >
-                <span
-                  className="brand-gradient-bg flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#07111D]"
-                  aria-hidden="true"
-                >
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="text-base font-bold" style={{ color: 'var(--color-text-primary)' }}>
-                    {lang === 'ar' ? card.titleAr : card.titleEn}
-                  </h3>
-                  <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-                    {lang === 'ar' ? card.descAr : card.descEn}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
+          ].map((item) => (
+            <button
+              key={item.num}
+              type="button"
+              onClick={() => navigate(item.path)}
+              className="group min-w-0 text-start transition-opacity hover:opacity-85"
+            >
+              <span className="ltr-isolate font-mono text-xs font-semibold" style={{ color: 'var(--color-accent-text)' }}>
+                {item.num}
+              </span>
+              <h3 className="mt-1.5 text-base font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                {lang === 'ar' ? item.titleAr : item.titleEn}
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
+                {lang === 'ar' ? item.descAr : item.descEn}
+              </p>
+            </button>
+          ))}
         </div>
 
-        {/* Today's Plan note */}
+        {/* Today's Plan bar */}
         <div
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-4"
           style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
         >
           <div className="flex items-center gap-3">
-            <Layers className="h-5 w-5 shrink-0" style={{ color: 'var(--color-cyan)' }} />
+            <Layers className="h-4 w-4 shrink-0" style={{ color: 'var(--color-accent-text)' }} />
             <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
               {lang === 'ar'
                 ? 'خطة اليوم المقترحة: أكمل دروس AIB-100 الستة ← اجتز تمارين الطرفية الأربعة ← استوفِ أدلة مشروعك الأول.'
-                : "Today's plan: Finish all 6 AIB-100 lessons → Pass the 4 Linux lab exercises → Verify project milestones."}
+                : "Today's plan: Finish all 6 AIB-100 lessons → Pass the 4 terminal lab exercises → Verify project milestones."}
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
-            className="text-sm font-semibold underline"
+            className="text-sm font-semibold underline whitespace-nowrap"
             style={{ color: 'var(--color-accent-text)' }}
           >
             {lang === 'ar' ? 'عرض لوحة التعلم' : 'View Dashboard'}

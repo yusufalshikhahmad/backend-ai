@@ -14,16 +14,19 @@ import {
 import { useAcademy } from '../context/AcademyContext';
 import { LESSONS, PROJECTS } from '../data/lessonsAndProjects';
 import { NotFoundState } from '../components/NotFoundState';
+import { OsTrackSwitcher } from '../components/OsTrackSwitcher';
 import { evaluateProjectReadiness } from '../engine/projectEvidence';
+import { resolveProjectForOs } from '../engine/osContentResolver';
 
 export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug }) => {
-  const { lang, navigate, learner, updateProjectProgress } = useAcademy();
+  const { lang, navigate, learner, osProfile, updateProjectProgress } = useAcademy();
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
 
-  const project = selectedSlug ? PROJECTS.find((p) => p.slug === selectedSlug) : undefined;
+  const rawProject = selectedSlug ? PROJECTS.find((p) => p.slug === selectedSlug) : undefined;
+  const project = rawProject ? resolveProjectForOs(rawProject, osProfile) : undefined;
   const [savedMode, setSavedMode] = useState<'none' | 'draft' | 'evidence_ready'>('none');
 
-  if (selectedSlug && !project) {
+  if (selectedSlug && (!project || !rawProject)) {
     return (
       <NotFoundState
         lang={lang}
@@ -38,7 +41,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
     );
   }
 
-  if (project) {
+  if (project && rawProject) {
     const progress = learner.projects[project.slug] ?? {
       completedMilestones: [],
       completedDeliverables: [],
@@ -46,7 +49,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
       reflectionNote: '',
     };
 
-    const readiness = evaluateProjectReadiness(project, learner, LESSONS);
+    const readiness = evaluateProjectReadiness(rawProject, learner, LESSONS);
 
     const toggleDeliverable = (key: string) => {
       setSavedMode('none');
@@ -99,23 +102,16 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
           className="rounded-2xl border p-6"
           style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Zero-Pill Metadata + OS Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                className="ltr-isolate rounded-lg px-2.5 py-1 font-mono text-xs font-bold"
-                style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-accent-text)' }}
-              >
+              <span className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-accent-text)' }}>
                 {project.courseCode}
               </span>
+              <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>·</span>
               <span
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                className="inline-flex items-center gap-1 font-semibold"
                 style={{
-                  backgroundColor:
-                    readiness.status === 'evidence_ready'
-                      ? 'var(--color-success-bg)'
-                      : readiness.status === 'in_progress'
-                        ? 'var(--color-info-bg)'
-                        : 'var(--color-surface-3)',
                   color:
                     readiness.status === 'evidence_ready'
                       ? 'var(--color-success)'
@@ -137,17 +133,18 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                       ? 'لم يبدأ بعد'
                       : 'Not Started'}
               </span>
+              {!project.verifiedSource && (
+                <>
+                  <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>·</span>
+                  <span className="inline-flex items-center gap-1" style={{ color: 'var(--color-warning)' }}>
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    {lang === 'ar' ? 'مسودة مشروع' : 'Draft project brief'}
+                  </span>
+                </>
+              )}
             </div>
 
-            {!project.verifiedSource && (
-              <span
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs"
-                style={{ backgroundColor: 'var(--color-warning-bg)', color: 'var(--color-warning)' }}
-              >
-                <AlertTriangle className="h-3.5 w-3.5" />
-                {lang === 'ar' ? 'مسودة مشروع (بانتظار مراجعة PDF المنهج)' : 'Draft project brief (pending source PDF)'}
-              </span>
-            )}
+            {project.courseCode === 'AIB-100' && <OsTrackSwitcher compact />}
           </div>
 
           <h1 className="mt-4 text-2xl font-bold" style={{ color: 'var(--color-text-primary)' }}>
@@ -157,7 +154,6 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
             {project.summary[lang]}
           </p>
 
-          {/* Engineering Scenario & Expected Outcome */}
           {(project.scenario || project.expectedOutcome) && (
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               {project.scenario && (
@@ -165,7 +161,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                   className="min-w-0 rounded-xl border p-4"
                   style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
                 >
-                  <h2 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-accent-text)' }}>
+                  <h2 className="text-xs font-bold" style={{ color: 'var(--color-accent-text)' }}>
                     {lang === 'ar' ? 'السيناريو الهندسي الواقعي' : 'Engineering Scenario'}
                   </h2>
                   <p className="mt-2 text-xs leading-relaxed sm:text-sm" style={{ color: 'var(--color-text-primary)' }}>
@@ -178,7 +174,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                   className="min-w-0 rounded-xl border p-4"
                   style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
                 >
-                  <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-success)' }}>
+                  <h2 className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--color-success)' }}>
                     <Target className="h-3.5 w-3.5" />
                     <span>{lang === 'ar' ? 'النتيجة النهائية المتوقعة' : 'Expected Deliverable Outcome'}</span>
                   </h2>
@@ -199,7 +195,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
               <h2 className="text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
                 {lang === 'ar' ? 'حالة التحقق من أدلة المشروع' : 'Project Completion Evidence Tracker'}
               </h2>
-              <span className="ltr-isolate font-mono text-xs" style={{ color: 'var(--color-text-muted)' }}>
+              <span className="ltr-isolate font-mono text-xs tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
                 {readiness.completedMilestonesCount}/{readiness.totalMilestonesCount}{' '}
                 {lang === 'ar' ? 'محطات مستوفاة' : 'milestones verified'}
               </span>
@@ -213,7 +209,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
               {readiness.totalLessonsCount > 0 && (
                 <div className="rounded-lg border px-3 py-2" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
                   <span style={{ color: 'var(--color-text-muted)' }}>{lang === 'ar' ? 'الدروس المرتبطة' : 'Linked Lessons'}</span>
-                  <p className="ltr-isolate mt-0.5 font-mono font-bold" style={{ color: readiness.completedLessonsCount === readiness.totalLessonsCount ? 'var(--color-success)' : 'var(--color-text-primary)' }}>
+                  <p className="ltr-isolate mt-0.5 font-mono font-bold tabular-nums" style={{ color: readiness.completedLessonsCount === readiness.totalLessonsCount ? 'var(--color-success)' : 'var(--color-text-primary)' }}>
                     {readiness.completedLessonsCount} / {readiness.totalLessonsCount}
                   </p>
                 </div>
@@ -221,14 +217,14 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
               {readiness.totalExercisesCount > 0 && (
                 <div className="rounded-lg border px-3 py-2" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
                   <span style={{ color: 'var(--color-text-muted)' }}>{lang === 'ar' ? 'تمارين الطرفية' : 'Terminal Exercises'}</span>
-                  <p className="ltr-isolate mt-0.5 font-mono font-bold" style={{ color: readiness.completedExercisesCount === readiness.totalExercisesCount ? 'var(--color-success)' : 'var(--color-text-primary)' }}>
+                  <p className="ltr-isolate mt-0.5 font-mono font-bold tabular-nums" style={{ color: readiness.completedExercisesCount === readiness.totalExercisesCount ? 'var(--color-success)' : 'var(--color-text-primary)' }}>
                     {readiness.completedExercisesCount} / {readiness.totalExercisesCount}
                   </p>
                 </div>
               )}
               <div className="rounded-lg border px-3 py-2" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
                 <span style={{ color: 'var(--color-text-muted)' }}>{lang === 'ar' ? 'قائمة التسليمات' : 'Deliverables'}</span>
-                <p className="ltr-isolate mt-0.5 font-mono font-bold" style={{ color: readiness.completedDeliverablesCount === readiness.totalDeliverablesCount ? 'var(--color-success)' : 'var(--color-text-primary)' }}>
+                <p className="ltr-isolate mt-0.5 font-mono font-bold tabular-nums" style={{ color: readiness.completedDeliverablesCount === readiness.totalDeliverablesCount ? 'var(--color-success)' : 'var(--color-text-primary)' }}>
                   {readiness.completedDeliverablesCount} / {readiness.totalDeliverablesCount}
                 </p>
               </div>
@@ -274,9 +270,8 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                       </p>
                     </div>
                     <span
-                      className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                      className="text-xs font-semibold"
                       style={{
-                        backgroundColor: msStatus?.isEvidenceMet ? 'var(--color-success-bg)' : 'var(--color-surface-3)',
                         color: msStatus?.isEvidenceMet ? 'var(--color-success)' : 'var(--color-text-muted)',
                       }}
                     >
@@ -290,17 +285,16 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                     </span>
                   </div>
 
-                  {/* Linked Lesson / Exercise Action Pills */}
                   {(ms.linkedLessonSlug || primaryExerciseId) && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                       {ms.linkedLessonSlug && (
                         <button
                           type="button"
                           onClick={() => navigate(`/lesson/${ms.linkedLessonSlug}`)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 font-semibold"
+                          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 font-semibold whitespace-nowrap"
                           style={{
                             backgroundColor: 'var(--color-surface-1)',
-                            borderColor: msStatus?.lessonCompleted ? 'var(--color-success)' : 'var(--color-border)',
+                            borderColor: msStatus?.lessonCompleted ? 'var(--color-success)' : 'var(--color-border-strong)',
                             color: msStatus?.lessonCompleted ? 'var(--color-success)' : 'var(--color-accent-text)',
                           }}
                         >
@@ -320,13 +314,13 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                         <button
                           type="button"
                           onClick={() => navigate(`/lab/linux-aib100?ex=${primaryExerciseId}`)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 font-semibold"
+                          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 font-semibold whitespace-nowrap"
                           style={{
                             backgroundColor: 'var(--color-surface-1)',
                             borderColor:
                               msStatus && msStatus.completedExercisesCount === msStatus.totalExercisesCount
                                 ? 'var(--color-success)'
-                                : 'var(--color-border)',
+                                : 'var(--color-border-strong)',
                             color:
                               msStatus && msStatus.completedExercisesCount === msStatus.totalExercisesCount
                                 ? 'var(--color-success)'
@@ -334,7 +328,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                           }}
                         >
                           <Terminal className="h-3.5 w-3.5" />
-                          <span>
+                          <span className="tabular-nums">
                             {lang === 'ar'
                               ? `تمرين الطرفية (${msStatus?.completedExercisesCount ?? 0}/${msStatus?.totalExercisesCount ?? 0})`
                               : `Lab Exercise (${msStatus?.completedExercisesCount ?? 0}/${msStatus?.totalExercisesCount ?? 0})`}
@@ -344,7 +338,6 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                     </div>
                   )}
 
-                  {/* Acceptance Criteria */}
                   {ms.acceptanceCriteria && ms.acceptanceCriteria.length > 0 && (
                     <div className="mt-3 rounded-lg border px-3 py-2.5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
                       <p className="text-[11px] font-bold" style={{ color: 'var(--color-text-muted)' }}>
@@ -352,13 +345,12 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                       </p>
                       <ul className="mt-1 space-y-1 text-xs" style={{ color: 'var(--color-text-secondary)' }}>
                         {ms.acceptanceCriteria.map((ac, acIdx) => (
-                          <li key={acIdx}>• {ac[lang]}</li>
+                          <li key={acIdx}>· {ac[lang]}</li>
                         ))}
                       </ul>
                     </div>
                   )}
 
-                  {/* Interactive Deliverable Checklist */}
                   <div className="mt-3 space-y-2">
                     {ms.deliverables.map((deliv, i) => {
                       const key = `${ms.id}-${i}`;
@@ -390,21 +382,20 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
             </h2>
             <ul className="mt-2 space-y-1.5 text-xs sm:text-sm" style={{ color: 'var(--color-text-secondary)' }}>
               {project.rubric.map((r, idx) => (
-                <li key={idx}>• {r[lang]}</li>
+                <li key={idx}>· {r[lang]}</li>
               ))}
             </ul>
           </div>
 
-          {/* Reflection Prompts */}
           {project.reflectionQuestions && project.reflectionQuestions.length > 0 && (
             <div className="mt-4 rounded-xl border p-4" style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}>
               <h2 className="flex items-center gap-1.5 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
-                <HelpCircle className="h-4 w-4" style={{ color: 'var(--color-cyan)' }} />
+                <HelpCircle className="h-4 w-4" style={{ color: 'var(--color-accent-text)' }} />
                 <span>{lang === 'ar' ? 'أسئلة التأمل قبل التسليم' : 'Pre-Submission Reflection Prompts'}</span>
               </h2>
               <ul className="mt-2 space-y-1.5 text-xs sm:text-sm" style={{ color: 'var(--color-text-secondary)' }}>
                 {project.reflectionQuestions.map((rq, idx) => (
-                  <li key={idx}>• {rq[lang]}</li>
+                  <li key={idx}>· {rq[lang]}</li>
                 ))}
               </ul>
             </div>
@@ -461,7 +452,11 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
               <button
                 type="button"
                 onClick={handleSave}
-                className="brand-gradient-bg inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 text-sm font-bold text-[#07111D]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-6 text-sm font-bold whitespace-nowrap"
+                style={{
+                  backgroundColor: 'var(--color-action-primary)',
+                  color: 'var(--color-action-primary-fg)',
+                }}
               >
                 <CheckCircle2 className="h-4 w-4" />
                 <span>
@@ -509,31 +504,29 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
       </div>
 
       <div className="grid gap-5 md:grid-cols-2">
-        {PROJECTS.map((p) => {
-          const readiness = evaluateProjectReadiness(p, learner, LESSONS);
+        {PROJECTS.map((rawP) => {
+          const p = resolveProjectForOs(rawP, osProfile);
+          const readiness = evaluateProjectReadiness(rawP, learner, LESSONS);
           return (
             <button
               key={p.id}
               type="button"
               onClick={() => navigate(`/projects/${p.slug}`)}
-              className="flex min-w-0 flex-col justify-between rounded-2xl border p-5 sm:p-6 text-start transition-colors hover:opacity-95"
+              className="flex min-w-0 flex-col justify-between rounded-2xl border p-5 text-start transition-colors hover:opacity-95 sm:p-6"
               style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
             >
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="ltr-isolate rounded-lg px-2.5 py-1 font-mono text-xs font-bold"
-                    style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-accent-text)' }}
-                  >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-accent-text)' }}>
                     {p.courseCode}
                   </span>
-                  <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                  <span className="tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
                     {readiness.completedDeliverablesCount}/{readiness.totalDeliverablesCount}{' '}
                     {lang === 'ar' ? 'تسليمات' : 'deliverables'}
                   </span>
                 </div>
-                <div className="mt-4 flex items-center gap-2">
-                  <FolderKanban className="h-5 w-5 shrink-0" style={{ color: 'var(--color-violet)' }} />
+                <div className="mt-3 flex items-center gap-2">
+                  <FolderKanban className="h-5 w-5 shrink-0" style={{ color: 'var(--color-accent-text)' }} />
                   <h2 className="text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>
                     {p.title[lang]}
                   </h2>
@@ -548,7 +541,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                   <ArrowIcon className="h-4 w-4" />
                 </div>
                 <span
-                  className="text-xs font-semibold"
+                  className="text-xs font-semibold tabular-nums"
                   style={{
                     color: readiness.status === 'evidence_ready' ? 'var(--color-success)' : 'var(--color-text-muted)',
                   }}

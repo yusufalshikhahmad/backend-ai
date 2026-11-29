@@ -14,6 +14,7 @@ import {
 import { QuizQuestion, Language } from '../types/academy';
 import { useAcademy } from '../context/AcademyContext';
 import { gradeQuestionAttempt } from '../engine/quizGrader';
+import { resolveQuestionForOs } from '../engine/osContentResolver';
 import {
   canRevealNextHint,
   getHintTierLabel,
@@ -27,8 +28,9 @@ interface QuizCheckpointProps {
   onAnswered?: (correctness: 'correct' | 'partial' | 'incorrect') => void;
 }
 
-export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, onAnswered }) => {
-  const { recordAttempt, learner } = useAcademy();
+export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question: rawQuestion, lang, onAnswered }) => {
+  const { recordAttempt, learner, osProfile } = useAcademy();
+  const question = useMemo(() => resolveQuestionForOs(rawQuestion, osProfile), [rawQuestion, osProfile]);
   const [selectedSingle, setSelectedSingle] = useState<number | null>(null);
   const [selectedMulti, setSelectedMulti] = useState<number[]>([]);
   const [orderIndices, setOrderIndices] = useState<number[]>(() =>
@@ -182,43 +184,38 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
       className="rounded-2xl border p-5 sm:p-6"
       style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
     >
-      {/* Metadata row */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      {/* Clean Unboxed Metadata Row (Zero-Pill) */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className="ltr-isolate rounded-lg px-2 py-0.5 font-mono text-xs font-semibold"
-            style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-accent-text)' }}
-          >
+          <span className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-accent-text)' }}>
             {question.courseCode}
           </span>
-          <span className="text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>
+          <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>·</span>
+          <span className="font-medium capitalize" style={{ color: 'var(--color-text-secondary)' }}>
             {question.difficulty}
           </span>
           {question.type === 'matching' && (
-            <span
-              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold"
-              style={{ backgroundColor: 'var(--color-surface-2)', color: 'var(--color-cyan)' }}
-            >
-              <Link2 className="h-3 w-3" />
-              {lang === 'ar' ? 'مطابقة المفاهيم' : 'Matching'}
-            </span>
+            <>
+              <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>·</span>
+              <span className="inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--color-accent-text)' }}>
+                <Link2 className="h-3.5 w-3.5" />
+                {lang === 'ar' ? 'مطابقة المفاهيم' : 'Matching'}
+              </span>
+            </>
           )}
           {isSelfRubric && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-              style={{ backgroundColor: 'var(--color-info-bg)', color: 'var(--color-info)' }}
-            >
-              <ClipboardCheck className="h-3 w-3" />
-              {lang === 'ar' ? 'تقييم ذاتي (ليس تصحيحاً آلياً)' : 'Self-assessment (not auto-graded)'}
-            </span>
+            <>
+              <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>·</span>
+              <span className="inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--color-info)' }}>
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                {lang === 'ar' ? 'تقييم ذاتي (ليس تصحيحاً آلياً)' : 'Self-assessment (not auto-graded)'}
+              </span>
+            </>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+        <div className="flex flex-wrap items-center gap-2" style={{ color: 'var(--color-text-muted)' }}>
           {existingAttempt && !existingAttempt.isDemo && (
-            <span
-              className="ltr-isolate rounded-md px-2 py-0.5 font-mono text-[11px]"
-              style={{ backgroundColor: 'var(--color-surface-2)', color: 'var(--color-text-secondary)' }}
-            >
+            <span className="ltr-isolate font-mono tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
               {lang === 'ar'
                 ? `المراجعة القادمة: ${existingAttempt.intervalDays}د`
                 : `Next review: ${existingAttempt.intervalDays}d`}

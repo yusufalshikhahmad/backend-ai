@@ -2,17 +2,16 @@
 
 منصة تعليمية عربية/إنجليزية تحول منهج AI Backend Engineering — Python on Linux إلى رحلة تفاعلية ومبنية على المشاريع، بدل تجربة PDF وفيديوهات فقط.
 
-**الحالة:** Prototype 0.4 / Stage 4 (Pilot-Ready UX, Mastery Integrity, WCAG 2.2 AA & Automated E2E Gate)  
-المنصة تطبّق محرك تعلم مبني على المخططات (`Schema v2`) ومقرر **AIB-100** موسعاً (٦ دروس تفاعلية، ٦ محاكيات مفاهيم تفاعلية، ٤ تمارين طرفية آمنة، ١٧ سؤال تحقق مع تلميحات من ٣ مستويات ومطابقة، ومشروع بـ ٤ محطات أدلة)، مع لوحة **استوديو التأليف والمعاينة (`/author`)** المعزولة محلياً، وتدقيق كامل للموثوقية وإمكانية الوصول (`WCAG 2.2 AA`) واختبارات Playwright الشاملة، بانتظار تنفيذ جلسات التجربة الميدانية (`docs/33-student-pilot-protocol.md`) قبل الانتقال للمرحلة الخامسة.
+**الحالة:** Prototype 0.5 / M1.1 + M1.2 (OS-Adaptive Dual-Shell Academy & Precision Engineering Studio UI)  
+المنصة تطبّق الآن تجربة **تخصيص نظام التشغيل عند الزيارة الأولى (`Linux Bash & POSIX` مقابل `Windows PowerShell 7 + WSL2 Bridge`)** مع محتوى مكيّف بالكامل وفق **Schema v3** (٦ دروس `AIB-100` و٤ تمارين طرفية والأسئلة والمشروع بمسارَي Linux و Windows مع حفظ ١٠٠٪ من التقدّم عند التبديل)، ومحاكي طرفية ثنائي (`Bash` + `PowerShell 7`) مع **مقارنة الأوامر جنباً إلى جنب** و**لوحة الأوامر ومترجم `⌘K / Ctrl+K`**، وتصميم **Precision Engineering Studio** الجديد (مساحة عمل تفاعلية من منطقتين، ومخطط اعتماديات المنهج التفاعلي SVG، ومعيار `WCAG 2.2 AA`).
 
-## Current Verified Inventory (Stage 4)
-- **Catalog:** 16 courses across 4 semesters (`src/data/curriculum.ts`)
-- **Published Lessons:** 7 schema v2 interactive lessons (`6` sequential `AIB-100` approved lessons covering Linux, `.env`, permissions/logs, Python/`uv`, CPU/GPU/CUDA/PyTorch, and Docker/Ollama/pgvector/Redis debugging + `1` draft `AIB-302` lesson)
-- **Question Bank:** 18 bilingual questions (`17` for `AIB-100` across `single_choice`, `multiple_select`, `ordering`, `matching`, and `self_rubric` + `1` `AIB-302` `self_rubric`), all with 3-tier hints on approved items and primary documentation `https://` references
-- **Learning & Integrity Engine:** Data-driven `LessonBlockRenderer`, 5-tier mastery model (`masteryEngine.ts`) distinguishing independent vs. hint-assisted recall and detecting regressions, strict project evidence URL/deliverable gating (`projectEvidence.ts`), configurable spaced-review scheduler (`reviewEngine.ts`), and isolated `/author` JSON draft previewer
-- **Interactive Labs:** Safe Linux terminal sandbox (`4` sequential `AIB-100` exercises with virtual permissions, `export`/`env`, pipes, and `ps`), 6 in-lesson interactive sandboxes, Toy RAG Playground, and Agent Tool Loop visualizer
-- **Accessibility, Privacy & Automated QA:** 40 unit tests (`node:test`), `@axe-core/playwright` WCAG 2.2 AA scans across 10 routes in AR RTL Dark & EN LTR Light, 5-viewport + 200% zoom reflow checks, 2-step full local data deletion (`ProfilePage`), and E2E journey tests (`npm run test:e2e`)
-- **Known Limitations:** Persistence uses browser `localStorage` (`schemaVersion: 3`) only; no backend, user authentication, AI tutor, or arbitrary OS/Python execution yet; live student pilot sessions (`docs/33`) are ready to execute.
+## Current Verified Inventory (M1.1 + M1.2)
+- **First-Visit OS Onboarding & Dual-Shell Engine (M1.1):** Welcome OS selection canvas (`Linux` vs `Windows PowerShell 7 + WSL2 Bridge`), `LearnerState` schema v4 migration, `osContentResolver.ts` keeping canonical IDs identical across OS tracks, `commandTranslator.ts` (16+ Linux ↔ PowerShell 7 command pairs), and dual-shell virtual sandbox (`Bash` + `PowerShell 7` cmdlets, Windows paths, `$env:`, and cross-OS hints)
+- **Precision Engineering Studio UI (M1.2):** 60-30-10 Graphite Dark / Alabaster Light palette, `IBM Plex Sans Arabic` + `Plus Jakarta Sans` + `JetBrains Mono`, Zero-Pill metadata hierarchy, 3-Zone Top Bar, global **`⌘K / Ctrl+K` Command Palette & Live Translator**, desktop Two-Zone Interactive Workbench in `LessonPlayerPage`, Focus Cockpit `DashboardPage`, and Interactive SVG Prerequisite Dependency Graph in `CurriculumMapPage`
+- **Catalog & Schema v3 Content:** 16 courses across 4 semesters (`src/data/curriculum.ts`), 7 interactive lessons (all 6 `AIB-100` approved lessons fully OS-adapted for Linux & Windows/WSL2 + 1 draft `AIB-302` lesson), 18 bilingual questions, 4 dual-shell terminal exercises, and 2 projects
+- **Learning & Integrity Engine:** Data-driven `LessonBlockRenderer`, 5-tier mastery model (`masteryEngine.ts`), strict project evidence gating (`projectEvidence.ts`), configurable spaced-review scheduler (`reviewEngine.ts`), Schema v3 `contentValidator.ts`, and isolated `/author` JSON draft previewer
+- **Accessibility, Privacy & Automated QA:** 50 unit tests (`node:test`), `@axe-core/playwright` WCAG 2.2 AA scans across OS Onboarding, Curriculum Dependency Graph, Windows Workbench, and all 10 routes in AR RTL Dark & EN LTR Light, 5-viewport + 200% zoom reflow checks, 2-step full local data deletion (`ProfilePage`), and 5 Playwright E2E test suites (`npm run test:e2e`)
+- **Known Limitations (Planned in M1.3–M1.5):** Persistence uses browser `localStorage` (`schemaVersion: 4`) only; real in-browser Python execution (Pyodide — M1.3), Backend/Auth/Cloud Sync (M1.4), and Grounded Socratic AI Tutor (M1.4) are planned next in `docs/M1/`.
 
 ## Development & Verification Commands
 ```bash

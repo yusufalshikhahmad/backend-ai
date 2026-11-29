@@ -1,15 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Terminal, RotateCcw, Lightbulb, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { Language, LocalizedText, TerminalExercise } from '../types/academy';
+import { Terminal, RotateCcw, Lightbulb, CheckCircle2, ShieldCheck, Monitor } from 'lucide-react';
+import { Language, LocalizedText, ShellMode, TerminalExercise } from '../types/academy';
+import { useAcademy } from '../context/AcademyContext';
 import {
   VNode,
   INITIAL_CWD,
-  ALLOWLISTED_HELP_TEXT,
+  getHelpTextForShell,
   createInitialFs,
   createInitialEnv,
   executeTerminalCommand,
   areRequiredFilesPresent,
   evaluateExerciseGoal,
+  toWindowsPath,
 } from '../engine/terminalFs';
 
 interface HistoryEntry {
@@ -29,6 +31,7 @@ interface SimulatedTerminalProps {
   onGoalComplete?: () => void;
   compact?: boolean;
   alreadyCompleted?: boolean;
+  shellMode?: ShellMode;
 }
 
 export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
@@ -40,7 +43,12 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
   onGoalComplete,
   compact = false,
   alreadyCompleted = false,
+  shellMode: explicitShellMode,
 }) => {
+  const { effectiveShellMode } = useAcademy();
+  const shellMode: ShellMode = explicitShellMode ?? effectiveShellMode;
+  const isPowerShell = shellMode === 'powershell';
+
   const effectiveGoal = exercise?.expectedResult ?? goal;
   const effectiveHints = exercise?.hints ?? hints;
   const initCwd = exercise?.initialCwd ?? INITIAL_CWD;
@@ -54,7 +62,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
       id: 0,
       cwd: initCwd,
       cmd: 'help',
-      output: ALLOWLISTED_HELP_TEXT,
+      output: getHelpTextForShell(shellMode),
     },
   ]);
   const [cmdLog, setCmdLog] = useState<string[]>([]);
@@ -75,7 +83,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
         id: Date.now(),
         cwd: startCwd,
         cmd: 'help',
-        output: ALLOWLISTED_HELP_TEXT,
+        output: getHelpTextForShell(shellMode),
       },
     ]);
     setCmdLog([]);
@@ -86,6 +94,16 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
     setInput('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercise?.id]);
+
+  // If the learner switches OS shell mid-session while only the initial help banner is shown, refresh help text without wiping progress!
+  useEffect(() => {
+    setHistory((prev) => {
+      if (prev.length === 1 && prev[0].cmd === 'help') {
+        return [{ ...prev[0], output: getHelpTextForShell(shellMode) }];
+      }
+      return prev;
+    });
+  }, [shellMode]);
 
   useEffect(() => {
     if (alreadyCompleted) {
@@ -101,7 +119,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
     setExecutedChronological(nextChronological);
     setCmdIndex(-1);
 
-    const res = executeTerminalCommand(fs, cwd, trimmed, env);
+    const res = executeTerminalCommand(fs, cwd, trimmed, env, shellMode);
     if (res.clearScreen) {
       setHistory([]);
       setInput('');
@@ -145,7 +163,9 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
         id: Date.now(),
         cwd: startCwd,
         cmd: 'reset',
-        output: 'Virtual filesystem and environment restored to exercise initial state.',
+        output: isPowerShell
+          ? 'Virtual PowerShell 7 filesystem and $env: restored to exercise initial state.'
+          : 'Virtual Linux filesystem and environment restored to exercise initial state.',
       },
     ]);
     setCompleted(false);
@@ -156,35 +176,73 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
   };
 
   const quickCommands =
-    exercise?.id === 'ex-aib100-env-config'
-      ? ['cat .env.example', 'cat .gitignore', 'echo "MODEL_PORT=8080" > .env', 'export MODEL_PORT=8080', 'echo $MODEL_PORT']
-      : exercise?.id === 'ex-aib100-logs-perms'
-        ? ['cat logs/api.log | grep ERROR', 'chmod 600 .env', 'chmod +x scripts/start.sh', 'ls -la']
-        : exercise?.id === 'ex-aib100-debug-crash'
-          ? ['ps', 'tail -n 3 logs/api.log', 'cat .env', 'chmod 600 .env', 'export MODEL_API_KEY=local-dev-key']
-          : ['pwd', 'ls -la', 'mkdir -p services/agent-worker', 'touch services/agent-worker/README.md'];
+    exercise?.quickCommands && exercise.quickCommands.length > 0
+      ? exercise.quickCommands
+      : isPowerShell
+        ? exercise?.id === 'ex-aib100-env-config'
+          ? ['Get-Content .env.example', 'Set-Content .env "MODEL_PORT=8080"', '$env:MODEL_PORT = "8080"', 'Get-ChildItem Env:']
+          : exercise?.id === 'ex-aib100-logs-perms'
+            ? ['Get-Content logs\\api.log | Select-String ERROR', 'icacls .env /inheritance:r /grant:r engineer:F', 'Set-ExecutionPolicy RemoteSigned -Scope CurrentUser']
+            : exercise?.id === 'ex-aib100-debug-crash'
+              ? ['Get-Process', 'Get-Content logs\\api.log -Tail 3', 'icacls .env /inheritance:r /grant:r engineer:F', '$env:MODEL_API_KEY = "local-dev-key"']
+              : ['Get-Location', 'Get-ChildItem -Force', 'New-Item -ItemType Directory -Force services\\agent-worker', 'New-Item services\\agent-worker\\README.md']
+        : exercise?.id === 'ex-aib100-env-config'
+          ? ['cat .env.example', 'cat .gitignore', 'echo "MODEL_PORT=8080" > .env', 'export MODEL_PORT=8080', 'echo $MODEL_PORT']
+          : exercise?.id === 'ex-aib100-logs-perms'
+            ? ['cat logs/api.log | grep ERROR', 'chmod 600 .env', 'chmod +x scripts/start.sh', 'ls -la']
+            : exercise?.id === 'ex-aib100-debug-crash'
+              ? ['ps', 'tail -n 3 logs/api.log', 'cat .env', 'chmod 600 .env', 'export MODEL_API_KEY=local-dev-key']
+              : ['pwd', 'ls -la', 'mkdir -p services/agent-worker', 'touch services/agent-worker/README.md'];
+
+  const renderPrompt = (path: string) => {
+    if (isPowerShell) {
+      return (
+        <>
+          <span className="shrink-0 font-semibold text-[#60A5FA]">PS {toWindowsPath(path)}&gt;</span>
+        </>
+      );
+    }
+    return (
+      <>
+        <span className="shrink-0 text-[#34D399]">engineer@aib-sandbox</span>
+        <span className="shrink-0 text-[#64748B]">:</span>
+        <span className="shrink-0 text-[#22D3EE]">{path}</span>
+        <span className="shrink-0 text-[#94A3B8]">$</span>
+      </>
+    );
+  };
 
   return (
     <div
+      data-testid="simulated-terminal"
+      data-shell-mode={shellMode}
       className="overflow-hidden rounded-2xl border"
       style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
     >
-      {/* Header */}
+      {/* Header (Zero-Pill unboxed metadata) */}
       <div
         className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"
         style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
       >
-        <div className="flex items-center gap-2">
-          <Terminal className="h-4 w-4" style={{ color: 'var(--color-cyan)' }} />
-          <span className="text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>
-            {lang === 'ar' ? 'محاكي الطرفية الآمن (Virtual Linux)' : 'Safe Virtual Linux Terminal'}
+        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+          {isPowerShell ? (
+            <Monitor className="h-4 w-4 shrink-0" style={{ color: 'var(--color-os-windows)' }} />
+          ) : (
+            <Terminal className="h-4 w-4 shrink-0" style={{ color: 'var(--color-os-linux)' }} />
+          )}
+          <span className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>
+            {isPowerShell
+              ? lang === 'ar'
+                ? 'محاكي PowerShell 7 الآمن'
+                : 'Safe Virtual PowerShell 7'
+              : lang === 'ar'
+                ? 'محاكي Linux Bash الآمن'
+                : 'Safe Virtual Linux Bash'}
           </span>
-          <span
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
-            style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-text-secondary)' }}
-          >
-            <ShieldCheck className="h-3 w-3" style={{ color: 'var(--color-success)' }} />
-            {lang === 'ar' ? 'معزول بدون تنفيذ حقيقي' : 'Allowlisted sandbox'}
+          <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>·</span>
+          <span className="inline-flex items-center gap-1 text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+            <ShieldCheck className="h-3.5 w-3.5" style={{ color: 'var(--color-success)' }} />
+            <span>{lang === 'ar' ? 'بيئة محاكاة معزولة' : 'Allowlisted sandbox'}</span>
           </span>
         </div>
 
@@ -193,7 +251,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
             <button
               type="button"
               onClick={() => setRevealedHints((h) => Math.min(effectiveHints.length, h + 1))}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors"
               style={{
                 backgroundColor: 'var(--color-surface-1)',
                 borderColor: 'var(--color-border)',
@@ -201,7 +259,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
               }}
             >
               <Lightbulb className="h-3.5 w-3.5" />
-              <span>
+              <span className="tabular-nums">
                 {lang === 'ar' ? `تلميح (${revealedHints}/${effectiveHints.length})` : `Hint (${revealedHints}/${effectiveHints.length})`}
               </span>
             </button>
@@ -209,7 +267,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors"
             style={{
               backgroundColor: 'var(--color-surface-1)',
               borderColor: 'var(--color-border)',
@@ -282,23 +340,20 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
       <div
         onClick={() => inputRef.current?.focus()}
         className={`ltr-isolate cursor-text overflow-y-auto p-4 font-mono text-xs sm:text-sm ${
-          compact ? 'max-h-60 min-h-[180px]' : 'max-h-80 min-h-[240px]'
+          compact ? 'max-h-72 min-h-[210px]' : 'max-h-96 min-h-[260px]'
         }`}
-        style={{ backgroundColor: '#090B10', color: '#E2E8F0' }}
+        style={{ backgroundColor: '#080B10', color: '#E2E8F0' }}
       >
         {history.map((item) => (
           <div key={item.id} className="mb-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[#42C98A]">engineer@aib-sandbox</span>
-              <span className="text-[#8593A7]">:</span>
-              <span className="text-[#36D6F4]">{item.cwd}</span>
-              <span className="text-[#B2BECE]">$</span>
-              <span className="text-[#F4F7FC]">{item.cmd}</span>
+              {renderPrompt(item.cwd)}
+              <span className="text-[#F8FAFC]">{item.cmd}</span>
             </div>
             {item.output && (
               <pre
                 className="mt-1 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed"
-                style={{ color: item.isError ? '#FF6B78' : '#CBD5E1' }}
+                style={{ color: item.isError ? '#F87171' : '#CBD5E1' }}
               >
                 {item.output}
               </pre>
@@ -314,10 +369,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
           }}
           className="flex items-center gap-1.5"
         >
-          <span className="shrink-0 text-[#42C98A]">engineer@aib-sandbox</span>
-          <span className="shrink-0 text-[#8593A7]">:</span>
-          <span className="shrink-0 text-[#36D6F4]">{cwd}</span>
-          <span className="shrink-0 text-[#B2BECE]">$</span>
+          {renderPrompt(cwd)}
           <input
             ref={inputRef}
             type="text"
@@ -341,9 +393,21 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
                 }
               }
             }}
-            aria-label={lang === 'ar' ? 'أدخل أمر Linux في المحاكي' : 'Enter simulated Linux command'}
-            placeholder="type a command (e.g. ls -la)..."
-            className="w-full bg-transparent font-mono text-xs text-[#F4F7FC] outline-none placeholder:text-[#94A3B8] sm:text-sm"
+            aria-label={
+              isPowerShell
+                ? lang === 'ar'
+                  ? 'أدخل أمر PowerShell في المحاكي'
+                  : 'Enter simulated PowerShell command'
+                : lang === 'ar'
+                  ? 'أدخل أمر Linux في المحاكي'
+                  : 'Enter simulated Linux command'
+            }
+            placeholder={
+              isPowerShell
+                ? 'Get-ChildItem -Force ...'
+                : 'ls -la ...'
+            }
+            className="w-full bg-transparent font-mono text-xs text-[#F8FAFC] outline-none placeholder:text-[#94A3B8] sm:text-sm"
             autoComplete="off"
             spellCheck={false}
           />
@@ -363,7 +427,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
             key={qc}
             type="button"
             onClick={() => runCommand(qc)}
-            className="min-h-[38px] rounded-lg border px-3 py-1.5 font-mono text-[11px] transition-colors hover:opacity-90"
+            className="min-h-[36px] rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors hover:opacity-90"
             style={{
               backgroundColor: 'var(--color-surface-1)',
               borderColor: 'var(--color-border)',

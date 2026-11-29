@@ -42,8 +42,16 @@ test.describe('WCAG 2.2 AA Accessibility, Keyboard & Responsive Reliability', ()
 
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // Pass 1: Default AR RTL Dark across all 10 routes
+    // Pass 0: First-visit OS Onboarding Canvas (AR RTL Dark)
     await page.goto('/');
+    await page.waitForLoadState('networkidle');
+    const onboardingAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+      .analyze();
+    expect(onboardingAxe.violations, 'Axe violations on OS Onboarding (AR Dark)').toEqual([]);
+
+    // Pass 1: Default AR RTL Dark across all 10 routes (past onboarding via ?autostart=1)
+    await page.goto('/?autostart=1');
     for (const r of ROUTES) {
       await page.goto(r.path);
       await page.waitForLoadState('networkidle');
@@ -77,7 +85,7 @@ test.describe('WCAG 2.2 AA Accessibility, Keyboard & Responsive Reliability', ()
   }) => {
     // Desktop Skip Link check
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
+    await page.goto('/?autostart=1');
     await page.keyboard.press('Tab');
     const skipFocused = await page.evaluate(
       () => document.activeElement?.classList.contains('skip-link') ?? false
@@ -127,6 +135,8 @@ test.describe('WCAG 2.2 AA Accessibility, Keyboard & Responsive Reliability', ()
       '/author',
     ];
 
+    // Complete onboarding once via ?autostart=1 so all 9 main routes render across viewports
+    await page.goto('/?autostart=1');
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       for (const routePath of criticalRoutes) {

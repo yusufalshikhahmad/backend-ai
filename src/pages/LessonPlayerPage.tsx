@@ -10,16 +10,22 @@ import {
   ExternalLink,
   ShieldCheck,
   Layers,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Monitor,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { LESSONS, QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
 import { TERMINAL_EXERCISES } from '../data/terminalExercises';
 import { NotFoundState } from '../components/NotFoundState';
+import { OsTrackSwitcher } from '../components/OsTrackSwitcher';
 import {
   LessonBlockRenderer,
   INTERACTIVE_BLOCK_TYPES,
+  WORKBENCH_SPLIT_BLOCK_TYPES,
 } from '../components/lesson/LessonBlockRenderer';
 import { getLessonMasterySummary } from '../engine/masteryEngine';
+import { resolveLessonForOs } from '../engine/osContentResolver';
 import { LessonBlock, LessonMasteryLevel } from '../types/academy';
 
 const MASTERY_LABELS: Record<
@@ -69,6 +75,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
     lang,
     navigate,
     learner,
+    osProfile,
     markLessonOpened,
     markBlockCompleted,
     setLastLessonBlock,
@@ -76,7 +83,9 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
     markExerciseCompleted,
   } = useAcademy();
 
-  const lesson = LESSONS[slug];
+  const rawLesson = LESSONS[slug];
+  const lesson = rawLesson ? resolveLessonForOs(rawLesson, osProfile) : undefined;
+
   const [stepIndex, setStepIndex] = useState(() => {
     if (!lesson) return 0;
     return Math.min(lesson.blocks.length - 1, learner.lastVisitedBlockIndex[lesson.slug] ?? 0);
@@ -86,8 +95,8 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
   );
   const [reflectionSaved, setReflectionSaved] = useState(false);
   const [showMasteryDetails, setShowMasteryDetails] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(true);
 
-  // Sync local state and record lesson opened whenever slug changes
   useEffect(() => {
     if (!lesson) return;
     markLessonOpened(lesson.slug);
@@ -98,7 +107,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
     setReflectionSaved(false);
   }, [slug]);
 
-  if (!lesson) {
+  if (!lesson || !rawLesson) {
     return (
       <NotFoundState
         lang={lang}
@@ -115,11 +124,10 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
 
   const completedIds = learner.completedBlockIds[lesson.slug] ?? [];
   const currentBlock: LessonBlock = lesson.blocks[stepIndex];
-  const mastery = getLessonMasterySummary(lesson, learner, QUIZ_QUESTIONS);
+  const mastery = getLessonMasterySummary(rawLesson, learner, QUIZ_QUESTIONS);
   const masteryMeta = MASTERY_LABELS[mastery.level];
 
   const goToStep = (idx: number) => {
-    // Only non-interactive blocks mark complete when advancing forward; backward jumps never inflate progress.
     if (idx > stepIndex && !INTERACTIVE_BLOCK_TYPES.has(currentBlock.type)) {
       markBlockCompleted(lesson.slug, currentBlock.id);
     }
@@ -129,59 +137,57 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
 
   const PrevIcon = lang === 'ar' ? ChevronRight : ChevronLeft;
   const NextIcon = lang === 'ar' ? ChevronLeft : ChevronRight;
-
   const qualityStatus = lesson.qualityStatus ?? (lesson.verifiedSource ? 'approved' : 'draft');
+  const isInteractiveWorkbench = WORKBENCH_SPLIT_BLOCK_TYPES.has(currentBlock.type);
 
   return (
-    <main className="mx-auto max-w-[1160px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-      {/* Top Breadcrumb, Mastery Tier & Progress Bar */}
+    <main className="mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6 sm:py-8">
+      {/* Top Breadcrumb, OS Switcher, Mastery Tier & Progress Bar */}
       <div
         className="rounded-2xl border p-4 sm:p-5"
         style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Zero-Pill Breadcrumb & Status Metadata */}
           <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
             <button
               type="button"
               onClick={() => navigate('/learn')}
-              className="font-semibold underline"
+              className="font-semibold underline whitespace-nowrap"
               style={{ color: 'var(--color-accent-text)' }}
             >
               {lang === 'ar' ? 'المسار' : 'Curriculum'}
             </button>
-            <span style={{ color: 'var(--color-text-muted)' }}>/</span>
+            <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>/</span>
             <button
               type="button"
               onClick={() => navigate(`/course/${lesson.courseSlug}`)}
-              className="ltr-isolate font-mono font-bold underline"
+              className="ltr-isolate font-mono font-bold underline whitespace-nowrap"
               style={{ color: 'var(--color-text-primary)' }}
             >
               {lesson.courseCode}
             </button>
+            <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>·</span>
 
             {qualityStatus === 'approved' || qualityStatus === 'published' ? (
-              <span
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                style={{ backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)' }}
-              >
+              <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--color-success)' }}>
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {lang === 'ar' ? 'محتوى معتمد' : 'Approved'}
               </span>
             ) : (
-              <span
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                style={{ backgroundColor: 'var(--color-warning-bg)', color: 'var(--color-warning)' }}
-              >
+              <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--color-warning)' }}>
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {lang === 'ar' ? 'مسودة — معاينة أولية' : 'Draft preview'}
               </span>
             )}
 
+            <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>·</span>
+
             <button
               type="button"
               onClick={() => setShowMasteryDetails((s) => !s)}
               aria-expanded={showMasteryDetails}
-              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap"
               style={{
                 backgroundColor: masteryMeta.bg,
                 borderColor: 'var(--color-border-strong)',
@@ -190,26 +196,50 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
             >
               <Award className="h-3.5 w-3.5" />
               <span>{masteryMeta[lang]}</span>
-              {showMasteryDetails ? (
-                <ChevronUp className="h-3 w-3" />
-              ) : (
-                <ChevronDown className="h-3 w-3" />
-              )}
+              {showMasteryDetails ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
             </button>
           </div>
 
-          <div className="flex items-center gap-3 text-xs" style={{ color: 'var(--color-text-muted)' }}>
-            <span>
-              {lang === 'ar'
-                ? `الخطوة ${stepIndex + 1} من ${lesson.blocks.length}`
-                : `Step ${stepIndex + 1} of ${lesson.blocks.length}`}
-            </span>
-            <span
-              className="ltr-isolate font-mono font-semibold"
-              style={{ color: 'var(--color-accent-text)' }}
+          <div className="flex flex-wrap items-center gap-3">
+            {lesson.osAdaptive && <OsTrackSwitcher lessonSlug={lesson.slug} compact />}
+
+            <button
+              type="button"
+              onClick={() => setOutlineOpen((o) => !o)}
+              aria-expanded={outlineOpen}
+              className="hidden min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap lg:inline-flex"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-secondary)',
+              }}
             >
-              {mastery.pct}%
-            </span>
+              {outlineOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
+              <span>
+                {outlineOpen
+                  ? lang === 'ar'
+                    ? 'إخفاء الفهرس'
+                    : 'Focus Mode'
+                  : lang === 'ar'
+                    ? 'إظهار الفهرس'
+                    : 'Show Outline'}
+              </span>
+            </button>
+
+            <div className="flex items-center gap-2 text-xs tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
+              <span>
+                {lang === 'ar'
+                  ? `الخطوة ${stepIndex + 1} من ${lesson.blocks.length}`
+                  : `Step ${stepIndex + 1} of ${lesson.blocks.length}`}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span
+                className="ltr-isolate font-mono font-semibold"
+                style={{ color: 'var(--color-accent-text)' }}
+              >
+                {mastery.pct}%
+              </span>
+            </div>
           </div>
         </div>
 
@@ -220,16 +250,36 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
           {lesson.subtitle[lang]}
         </p>
 
+        {/* Windows WSL2 Bridge Note (shown when viewing an OS-adapted Windows lesson) */}
+        {lesson.wslBridgeNote && (
+          <div
+            className="mt-3 flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              borderColor: 'var(--color-border-strong)',
+              color: 'var(--color-text-secondary)',
+            }}
+          >
+            <Monitor className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--color-os-windows)' }} />
+            <span>
+              <strong style={{ color: 'var(--color-text-primary)' }}>
+                {lang === 'ar' ? 'جسر Windows / WSL2: ' : 'Windows / WSL2 Bridge: '}
+              </strong>
+              {lesson.wslBridgeNote[lang]}
+            </span>
+          </div>
+        )}
+
         {/* Prerequisites & References Strip */}
         {(lesson.prerequisites?.length || lesson.references?.length) && (
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs" style={{ color: 'var(--color-text-secondary)' }}>
             {lesson.prerequisites && lesson.prerequisites.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5" style={{ color: 'var(--color-cyan)' }} />
+                <Layers className="h-3.5 w-3.5" style={{ color: 'var(--color-accent-text)' }} />
                 <strong style={{ color: 'var(--color-text-primary)' }}>
                   {lang === 'ar' ? 'المتطلبات المسبقة:' : 'Prerequisites:'}
                 </strong>
-                <span>{lesson.prerequisites.map((p) => p[lang]).join(' • ')}</span>
+                <span>{lesson.prerequisites.map((p) => p[lang]).join(' · ')}</span>
               </div>
             )}
             {lesson.references && lesson.references.length > 0 && (
@@ -258,15 +308,15 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
         {/* Expandable Mastery Breakdown */}
         {showMasteryDetails && (
           <div
-            className="mt-3 space-y-2 rounded-xl border p-3 text-xs"
+            className="mt-3 space-y-2 rounded-xl border p-3.5 text-xs"
             style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
           >
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <span style={{ color: 'var(--color-text-muted)' }}>
                   {lang === 'ar' ? 'الخطوات الأساسية' : 'Required Steps'}
                 </span>
-                <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                <p className="ltr-isolate font-mono font-bold tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
                   {mastery.requiredBlocksDone} / {mastery.requiredBlocksTotal}
                 </p>
               </div>
@@ -274,7 +324,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                 <span style={{ color: 'var(--color-text-muted)' }}>
                   {lang === 'ar' ? 'استرجاع مستقل (بدون تلميح)' : 'Independent Recall (0 Hints)'}
                 </span>
-                <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                <p className="ltr-isolate font-mono font-bold tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
                   {mastery.independentQuestionsPassed} / {mastery.objectiveQuestionsTotal}
                   {mastery.hintAssistedQuestionsPassed > 0 && (
                     <span className="ms-1 font-sans text-[11px] font-normal" style={{ color: 'var(--color-warning)' }}>
@@ -287,7 +337,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                 <span style={{ color: 'var(--color-text-muted)' }}>
                   {lang === 'ar' ? 'تمارين المختبر' : 'Lab Exercises'}
                 </span>
-                <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                <p className="ltr-isolate font-mono font-bold tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
                   {mastery.linkedExercisesPassed} / {mastery.linkedExercisesTotal}
                 </p>
               </div>
@@ -295,7 +345,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                 <span style={{ color: 'var(--color-text-muted)' }}>
                   {lang === 'ar' ? 'التعمّق الاختياري' : 'Optional Enrichment'}
                 </span>
-                <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-info)' }}>
+                <p className="ltr-isolate font-mono font-bold tabular-nums" style={{ color: 'var(--color-info)' }}>
                   {mastery.enrichmentBlocksDone} / {mastery.enrichmentBlocksTotal}{' '}
                   <span className="font-sans font-normal" style={{ color: 'var(--color-text-muted)' }}>
                     ({lang === 'ar' ? 'اختياري' : 'optional'})
@@ -318,70 +368,74 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
           </div>
         )}
 
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--color-surface-3)' }}>
-          <div className="brand-gradient-bg h-full rounded-full" style={{ width: `${mastery.pct}%` }} />
+        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--color-surface-3)' }}>
+          <div
+            className="h-full rounded-full transition-all"
+            style={{ width: `${mastery.pct}%`, backgroundColor: 'var(--color-action-primary)' }}
+          />
         </div>
       </div>
 
-      {/* Desktop Two-Column Split: Steps Sidebar + Active Lesson Block */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Step Outline */}
-        <aside className="min-w-0 lg:col-span-4">
-          <div
-            className="rounded-2xl border p-4"
-            style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
-          >
-            <h2 className="mb-3 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-muted)' }}>
-              {lang === 'ar' ? 'خطوات الدرس' : 'Lesson Outline'}
-            </h2>
-            <nav aria-label={lang === 'ar' ? 'خطوات الدرس' : 'Lesson steps'} className="space-y-1.5">
-              {lesson.blocks.map((blk, idx) => {
-                const active = idx === stepIndex;
-                const done = completedIds.includes(blk.id);
-                const isEnrichment = blk.tier === 'enrichment';
-                return (
-                  <button
-                    key={blk.id}
-                    type="button"
-                    onClick={() => goToStep(idx)}
-                    aria-current={active ? 'step' : undefined}
-                    className="flex min-h-[44px] min-w-0 w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-start text-xs font-medium transition-colors sm:text-sm"
-                    style={{
-                      backgroundColor: active ? 'var(--color-surface-3)' : 'transparent',
-                      borderColor: active ? 'var(--color-cyan)' : 'transparent',
-                      color: active ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
-                    }}
-                  >
-                    <CheckCircle2
-                      className="h-4 w-4 shrink-0"
-                      style={{ color: done ? 'var(--color-success)' : 'var(--color-text-muted)' }}
-                    />
-                    <span className="flex-1 truncate">
-                      {idx + 1}. {blk.title[lang]}
-                    </span>
-                    {isEnrichment && (
-                      <span
-                        className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                        style={{ backgroundColor: 'var(--color-info-bg)', color: 'var(--color-info)' }}
-                      >
-                        {lang === 'ar' ? 'اختياري' : 'Opt'}
+      {/* Desktop Workbench Layout: Outline Rail (3 cols, collapsible) + Active Lesson Block (9 or 12 cols) */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        {outlineOpen && (
+          <aside className="min-w-0 lg:col-span-3">
+            <div
+              className="rounded-2xl border p-3.5"
+              style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
+            >
+              <h2 className="mb-2.5 px-1 text-xs font-bold" style={{ color: 'var(--color-text-muted)' }}>
+                {lang === 'ar' ? 'خطوات الدرس' : 'Lesson Outline'}
+              </h2>
+              <nav aria-label={lang === 'ar' ? 'خطوات الدرس' : 'Lesson steps'} className="space-y-1">
+                {lesson.blocks.map((blk, idx) => {
+                  const active = idx === stepIndex;
+                  const done = completedIds.includes(blk.id);
+                  const isEnrichment = blk.tier === 'enrichment';
+                  return (
+                    <button
+                      key={blk.id}
+                      type="button"
+                      onClick={() => goToStep(idx)}
+                      aria-current={active ? 'step' : undefined}
+                      className="flex min-h-[42px] min-w-0 w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-start text-xs font-medium transition-colors"
+                      style={{
+                        backgroundColor: active ? 'var(--color-surface-3)' : 'transparent',
+                        borderColor: active ? 'var(--color-border-strong)' : 'transparent',
+                        color: active ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+                      }}
+                    >
+                      <CheckCircle2
+                        className="h-3.5 w-3.5 shrink-0"
+                        style={{ color: done ? 'var(--color-success)' : 'var(--color-text-muted)' }}
+                      />
+                      <span className="flex-1 line-clamp-2 leading-snug tabular-nums">
+                        {idx + 1}. {blk.title[lang]}
                       </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        </aside>
+                      {isEnrichment && (
+                        <span
+                          className="shrink-0 text-[10px] font-semibold"
+                          style={{ color: 'var(--color-info)' }}
+                        >
+                          {lang === 'ar' ? 'اختياري' : 'Opt'}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          </aside>
+        )}
 
         {/* Active Block Workspace */}
-        <section className="min-w-0 space-y-5 lg:col-span-8">
+        <section className={`min-w-0 space-y-5 ${outlineOpen ? 'lg:col-span-9' : 'lg:col-span-12'}`}>
           <article
             className="min-w-0 rounded-2xl border p-4 sm:p-7"
             style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
           >
             <LessonBlockRenderer
-              key={currentBlock.id}
+              key={`${currentBlock.id}-${osProfile.track}-${osProfile.windowsMode}`}
               lesson={lesson}
               block={currentBlock}
               lang={lang}
@@ -402,6 +456,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
               onMarkBlockCompleted={(blockId) => markBlockCompleted(lesson.slug, blockId)}
               onMarkExerciseCompleted={(exerciseId) => markExerciseCompleted(exerciseId)}
               onNavigate={navigate}
+              workbenchSplit={isInteractiveWorkbench}
             />
 
             {/* Step Footer Navigation */}
@@ -413,10 +468,10 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                 type="button"
                 disabled={stepIndex === 0}
                 onClick={() => goToStep(stepIndex - 1)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-5 text-sm font-semibold disabled:opacity-40"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-5 text-sm font-semibold whitespace-nowrap disabled:opacity-40"
                 style={{
                   backgroundColor: 'var(--color-surface-2)',
-                  borderColor: 'var(--color-border)',
+                  borderColor: 'var(--color-border-strong)',
                   color: 'var(--color-text-primary)',
                 }}
               >
@@ -428,7 +483,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                 <button
                   type="button"
                   onClick={() => goToStep(stepIndex + 1)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-6 text-sm font-bold"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-6 text-sm font-bold whitespace-nowrap"
                   style={{
                     backgroundColor: 'var(--color-action-primary)',
                     color: 'var(--color-action-primary-fg)',
@@ -446,7 +501,11 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                     }
                     navigate(`/lesson/${lesson.nextLessonSlug}`);
                   }}
-                  className="brand-gradient-bg inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-6 text-sm font-bold text-[#07111D]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-6 text-sm font-bold whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--color-action-primary)',
+                    color: 'var(--color-action-primary-fg)',
+                  }}
                 >
                   <span>{lang === 'ar' ? 'الدرس التالي' : 'Next Lesson'}</span>
                   <NextIcon className="h-4 w-4" />
@@ -460,7 +519,11 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                     }
                     navigate('/projects/linux-ai-service-scaffold');
                   }}
-                  className="brand-gradient-bg inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-6 text-sm font-bold text-[#07111D]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-6 text-sm font-bold whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--color-action-primary)',
+                    color: 'var(--color-action-primary-fg)',
+                  }}
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   <span>{lang === 'ar' ? 'الانتقال لمشروع AIB-100' : 'Proceed to AIB-100 Project'}</span>

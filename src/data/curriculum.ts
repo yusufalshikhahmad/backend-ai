@@ -38,16 +38,17 @@ export const COURSES: Course[] = [
     slug: 'linux-environment',
     semester: 1,
     title: {
-      ar: 'بيئة Linux ومحطة عمل مهندس الذكاء الاصطناعي',
-      en: 'Linux Environment & AI Engineering Workstation',
+      ar: 'بيئة Linux و Windows/WSL2 ومحطة عمل مهندس الذكاء الاصطناعي',
+      en: 'Linux & Windows/WSL2 AI Engineering Workstation',
     },
     purpose: {
-      ar: 'إتقان الطرفية، نظام الملفات، أمان .env، الصلاحيات والأنابيب، بيئات Python المعزولة بـ uv/venv، التحقق من CPU/GPU بـ PyTorch، وتشخيص مكدس الخدمات المحلي (Docker، Ollama، Postgres+pgvector، Redis).',
-      en: 'Master the Linux shell, filesystem paths, .env secrets hygiene, permissions/pipes, Python venv/uv toolchains, PyTorch CPU/GPU checks, and local AI stack debugging (Docker, Ollama, Postgres+pgvector, Redis).',
+      ar: 'إتقان الطرفية (Bash أو PowerShell 7 + WSL2)، نظام الملفات، أمان .env، الصلاحيات والأنابيب، بيئات Python المعزولة بـ uv/venv، التحقق من CPU/GPU بـ PyTorch، وتشخيص مكدس الخدمات المحلي.',
+      en: 'Master your terminal (Linux Bash or Windows PowerShell 7 + WSL2), filesystem paths, .env secrets hygiene, permissions/pipes, Python venv/uv toolchains, PyTorch CPU/GPU checks, and local AI stack debugging.',
     },
     prerequisitesRequired: [],
     prerequisitesRecommended: [],
     verifiedSource: true,
+    osAdaptive: true,
     primaryLessonSlug: 'aib-100-linux-files-terminal',
     primaryLabSlug: 'linux-aib100',
     modules: [

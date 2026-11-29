@@ -4,11 +4,14 @@ import { useAcademy } from '../context/AcademyContext';
 import { SimulatedTerminal } from '../components/SimulatedTerminal';
 import { ConceptDiagram } from '../components/ConceptDiagrams';
 import { NotFoundState } from '../components/NotFoundState';
+import { OsTrackSwitcher } from '../components/OsTrackSwitcher';
 import { TOY_RAG_CORPUS, chunkAndRetrieve } from '../engine/ragSim';
 import { TERMINAL_EXERCISES, AIB100_LAB_EXERCISES_ORDER } from '../data/terminalExercises';
+import { resolveExerciseForOs } from '../engine/osContentResolver';
 
 export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
-  const { lang, navigate, route, learner, markLabCompleted, markExerciseCompleted } = useAcademy();
+  const { lang, navigate, route, learner, osProfile, effectiveShellMode, markLabCompleted, markExerciseCompleted } =
+    useAcademy();
 
   const [selectedExerciseId, setSelectedExerciseId] = useState<string>(() => {
     const queryStr = typeof window !== 'undefined' ? window.location.search : '';
@@ -28,19 +31,24 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
     }
   }, [route]);
 
-  // RAG Playground state
   const [chunkSize, setChunkSize] = useState(90);
   const [overlap, setOverlap] = useState(0);
   const [ragQuery, setRagQuery] = useState('boundaries top-k retrieval');
   const [ragFeedback, setRagFeedback] = useState<'idle' | 'pass' | 'needs_overlap'>('idle');
 
-  // Agent Loop state
   const [agentStep, setAgentStep] = useState(0);
   const [selectedTool, setSelectedTool] = useState<'search_docs' | 'run_shell' | 'read_metric'>('search_docs');
   const [agentChallengeChoice, setAgentChallengeChoice] = useState<string | null>(null);
 
+  const isWindowsPs = osProfile.track === 'windows' && effectiveShellMode === 'powershell';
+
   const tabs = [
-    { slug: 'linux-aib100', labelAr: 'مختبر Linux (AIB-100)', labelEn: 'Linux Terminal Lab', icon: Terminal },
+    {
+      slug: 'linux-aib100',
+      labelAr: isWindowsPs ? 'مختبر PowerShell 7 (AIB-100)' : 'مختبر Linux (AIB-100)',
+      labelEn: isWindowsPs ? 'PowerShell 7 Lab' : 'Linux Terminal Lab',
+      icon: Terminal,
+    },
     { slug: 'rag-playground', labelAr: 'ملعب RAG التفاعلي', labelEn: 'RAG Playground', icon: Search },
     { slug: 'agent-loop', labelAr: 'محاكاة حلقة الوكيل', labelEn: 'Agent Tool Loop', icon: Cpu },
   ];
@@ -58,16 +66,18 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
         lang={lang}
         titleAr="المختبر المطلوب غير موجود"
         titleEn="Lab Not Found"
-        descriptionAr={`لا يوجد مختبر تفاعلي بالمعرّف "${slug}". يمكنك تشغيل مختبر Linux الآمن أو ملعب RAG.`}
+        descriptionAr={`لا يوجد مختبر تفاعلي بالمعرّف "${slug}". يمكنك تشغيل مختبر الطرفية الآمن أو ملعب RAG.`}
         descriptionEn={`No interactive lab matching "${slug}" was found.`}
         primaryCtaPath="/lab/linux-aib100"
-        primaryCtaAr="افتح مختبر Linux (AIB-100)"
-        primaryCtaEn="Open Linux Terminal Lab"
+        primaryCtaAr="افتح مختبر AIB-100"
+        primaryCtaEn="Open AIB-100 Terminal Lab"
       />
     );
   }
 
-  const activeExercise = TERMINAL_EXERCISES[selectedExerciseId] ?? TERMINAL_EXERCISES[AIB100_LAB_EXERCISES_ORDER[0]];
+  const rawActiveExercise =
+    TERMINAL_EXERCISES[selectedExerciseId] ?? TERMINAL_EXERCISES[AIB100_LAB_EXERCISES_ORDER[0]];
+  const activeExercise = resolveExerciseForOs(rawActiveExercise, osProfile);
   const completedCount = AIB100_LAB_EXERCISES_ORDER.filter((id) => learner.completedExercises.includes(id)).length;
 
   const verifyRagTask = () => {
@@ -118,7 +128,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
   ];
 
   return (
-    <main className="mx-auto max-w-[1160px] space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-[1200px] space-y-6 px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold sm:text-3xl" style={{ color: 'var(--color-text-primary)' }}>
@@ -126,12 +136,15 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
           </h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
             {lang === 'ar'
-              ? 'بيئات محاكاة حتمية داخل المتصفح — لا تنفيذ عشوائي ولا أوامر على الخادم الحقيقي.'
-              : 'Deterministic in-browser sandboxes — zero arbitrary OS shell or external execution.'}
+              ? 'بيئات محاكاة حتمية داخل المتصفح — تدعم Linux Bash و Windows PowerShell 7 بأمان كامل.'
+              : 'Deterministic in-browser sandboxes supporting both Linux Bash and Windows PowerShell 7.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div
+          className="inline-flex flex-wrap gap-1 rounded-xl border p-1"
+          style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
+        >
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = slug === tab.slug;
@@ -141,14 +154,13 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
                 key={tab.slug}
                 type="button"
                 onClick={() => navigate(`/lab/${tab.slug}`)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 text-xs font-semibold sm:text-sm"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 text-xs font-semibold whitespace-nowrap sm:text-sm"
                 style={{
-                  backgroundColor: active ? 'var(--color-surface-3)' : 'var(--color-surface-1)',
-                  borderColor: active ? 'var(--color-cyan)' : 'var(--color-border)',
-                  color: 'var(--color-text-primary)',
+                  backgroundColor: active ? 'var(--color-surface-3)' : 'transparent',
+                  color: active ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
                 }}
               >
-                <Icon className="h-4 w-4" style={{ color: active ? 'var(--color-cyan)' : 'var(--color-text-secondary)' }} />
+                <Icon className="h-4 w-4" style={{ color: active ? 'var(--color-accent-text)' : 'var(--color-text-muted)' }} />
                 <span>{lang === 'ar' ? tab.labelAr : tab.labelEn}</span>
                 {done && <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'var(--color-success)' }} />}
               </button>
@@ -157,26 +169,36 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
         </div>
       </div>
 
-      {/* Lab 1: Multi-Exercise Linux Simulator */}
+      {/* Lab 1: Dual-Shell AIB-100 Terminal Simulator */}
       {slug === 'linux-aib100' && (
         <section className="space-y-5">
           {/* Exercise Selector Strip */}
           <div className="rounded-2xl border p-4 sm:p-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <ListChecks className="h-4 w-4" style={{ color: 'var(--color-cyan)' }} />
+                <ListChecks className="h-4 w-4" style={{ color: 'var(--color-accent-text)' }} />
                 <h2 className="text-sm font-bold sm:text-base" style={{ color: 'var(--color-text-primary)' }}>
-                  {lang === 'ar' ? 'تمارين مختبر AIB-100 المتدرجة' : 'AIB-100 Sequential Linux Exercises'}
+                  {isWindowsPs
+                    ? lang === 'ar'
+                      ? 'تمارين مختبر AIB-100 على PowerShell 7'
+                      : 'AIB-100 PowerShell 7 Exercises'
+                    : lang === 'ar'
+                      ? 'تمارين مختبر AIB-100 المتدرجة'
+                      : 'AIB-100 Sequential Linux Exercises'}
                 </h2>
               </div>
-              <span className="ltr-isolate font-mono text-xs font-semibold" style={{ color: 'var(--color-accent-text)' }}>
-                {completedCount}/{AIB100_LAB_EXERCISES_ORDER.length} {lang === 'ar' ? 'مكتمل' : 'completed'}
-              </span>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <OsTrackSwitcher lessonSlug={activeExercise.lessonSlug} compact />
+                <span className="ltr-isolate font-mono text-xs font-semibold tabular-nums" style={{ color: 'var(--color-accent-text)' }}>
+                  {completedCount}/{AIB100_LAB_EXERCISES_ORDER.length} {lang === 'ar' ? 'مكتمل' : 'completed'}
+                </span>
+              </div>
             </div>
 
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {AIB100_LAB_EXERCISES_ORDER.map((exId, idx) => {
-                const ex = TERMINAL_EXERCISES[exId];
+                const ex = resolveExerciseForOs(TERMINAL_EXERCISES[exId], osProfile);
                 const active = exId === activeExercise.id;
                 const done = learner.completedExercises.includes(exId);
                 return (
@@ -188,7 +210,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
                     className="flex min-h-[44px] min-w-0 items-center justify-between gap-2 rounded-xl border p-3 text-start text-xs font-semibold transition-colors"
                     style={{
                       backgroundColor: active ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
-                      borderColor: active ? 'var(--color-cyan)' : 'var(--color-border)',
+                      borderColor: active ? 'var(--color-action-primary)' : 'var(--color-border)',
                       color: 'var(--color-text-primary)',
                     }}
                   >
@@ -205,56 +227,61 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
             </div>
           </div>
 
-          {/* Active Exercise Brief */}
-          <div className="rounded-2xl border p-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>
-                {activeExercise.title[lang]}
-              </h3>
-              <button
-                type="button"
-                onClick={() => navigate(`/lesson/${activeExercise.lessonSlug}`)}
-                className="text-xs font-semibold underline"
-                style={{ color: 'var(--color-accent-text)' }}
-              >
-                {lang === 'ar' ? 'العودة للدرس المرتبط' : 'Open Linked Lesson'}
-              </button>
+          {/* Two-Zone Lab Workbench: Brief (5 cols) + Terminal (7 cols) */}
+          <div className="grid items-start gap-5 lg:grid-cols-12">
+            <div className="rounded-2xl border p-5 lg:col-span-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-bold sm:text-lg" style={{ color: 'var(--color-text-primary)' }}>
+                  {activeExercise.title[lang]}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/lesson/${activeExercise.lessonSlug}`)}
+                  className="text-xs font-semibold underline whitespace-nowrap"
+                  style={{ color: 'var(--color-accent-text)' }}
+                >
+                  {lang === 'ar' ? 'الدرس المرتبط' : 'Linked Lesson'}
+                </button>
+              </div>
+              <p className="mt-2 text-xs leading-relaxed sm:text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+                <strong style={{ color: 'var(--color-text-primary)' }}>
+                  {lang === 'ar' ? 'الهدف التعليمي: ' : 'Objective: '}
+                </strong>
+                {activeExercise.learningObjective[lang]}
+              </p>
+
+              <ol className="mt-3 list-inside list-decimal space-y-1.5 text-xs sm:text-sm" style={{ color: 'var(--color-text-primary)' }}>
+                {activeExercise.instructions.map((step, i) => (
+                  <li key={i}>{step[lang]}</li>
+                ))}
+              </ol>
+
+              <p className="mt-4 border-t pt-3 text-xs" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-muted)' }}>
+                <span>{lang === 'ar' ? 'الأوامر المسموحة هنا: ' : 'Allowlisted commands: '}</span>
+                <span className="ltr-isolate font-mono">{activeExercise.allowedCommands.join(', ')}</span>
+              </p>
             </div>
-            <p className="mt-1.5 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-              <strong>{lang === 'ar' ? 'الهدف التعليمي: ' : 'Objective: '}</strong>
-              {activeExercise.learningObjective[lang]}
-            </p>
 
-            <ol className="mt-3 list-inside list-decimal space-y-1 text-xs sm:text-sm" style={{ color: 'var(--color-text-primary)' }}>
-              {activeExercise.instructions.map((step, i) => (
-                <li key={i}>{step[lang]}</li>
-              ))}
-            </ol>
-
-            <p className="mt-3 text-xs" style={{ color: 'var(--color-text-muted)' }}>
-              <span>{lang === 'ar' ? 'الأوامر المسموحة هنا: ' : 'Allowlisted commands: '}</span>
-              <span className="ltr-isolate font-mono">{activeExercise.allowedCommands.join(', ')}</span>
-            </p>
+            <div className="min-w-0 lg:col-span-7">
+              <SimulatedTerminal
+                lang={lang}
+                exercise={activeExercise}
+                alreadyCompleted={learner.completedExercises.includes(activeExercise.id)}
+                onGoalComplete={() => markExerciseCompleted(activeExercise.id)}
+              />
+            </div>
           </div>
-
-          <SimulatedTerminal
-            lang={lang}
-            exercise={activeExercise}
-            alreadyCompleted={learner.completedExercises.includes(activeExercise.id)}
-            onGoalComplete={() => markExerciseCompleted(activeExercise.id)}
-          />
         </section>
       )}
 
-      {/* Lab 2: RAG Playground with Guided Task & Feedback */}
+      {/* Lab 2: RAG Playground */}
       {slug === 'rag-playground' && (
         <section className="space-y-5">
           <ConceptDiagram id="rag-flow" lang={lang} />
 
-          {/* Guided Task Banner */}
           <div className="rounded-2xl border p-4 sm:p-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}>
             <div className="flex items-start gap-2.5">
-              <Target className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--color-cyan)' }} />
+              <Target className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--color-accent-text)' }} />
               <div className="space-y-1">
                 <h2 className="text-sm font-bold sm:text-base" style={{ color: 'var(--color-text-primary)' }}>
                   {lang === 'ar'
@@ -272,7 +299,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
 
           <div className="grid gap-5 rounded-2xl border p-4 sm:p-5 lg:grid-cols-12" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
             <div className="min-w-0 space-y-4 lg:col-span-5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-base font-bold" style={{ color: 'var(--color-text-primary)' }}>
                   {lang === 'ar' ? 'ضبط معاملات التقطيع والاسترجاع' : 'Chunking & Query Controls'}
                 </h3>
@@ -284,7 +311,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
               <div>
                 <label className="mb-1 flex justify-between text-xs font-medium" style={{ color: 'var(--color-text-secondary)' }}>
                   <span>{lang === 'ar' ? 'حجم المقطع (حرف)' : 'Chunk size (chars)'}</span>
-                  <span className="ltr-isolate font-mono">{chunkSize}</span>
+                  <span className="ltr-isolate font-mono tabular-nums">{chunkSize}</span>
                 </label>
                 <input
                   type="range"
@@ -303,7 +330,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
               <div>
                 <label className="mb-1 flex justify-between text-xs font-medium" style={{ color: 'var(--color-text-secondary)' }}>
                   <span>{lang === 'ar' ? 'التداخل (Overlap)' : 'Chunk overlap (chars)'}</span>
-                  <span className="ltr-isolate font-mono">{overlap}</span>
+                  <span className="ltr-isolate font-mono tabular-nums">{overlap}</span>
                 </label>
                 <input
                   type="range"
@@ -339,7 +366,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
               <button
                 type="button"
                 onClick={verifyRagTask}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-xs font-bold sm:text-sm"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 text-xs font-bold whitespace-nowrap sm:text-sm"
                 style={{ backgroundColor: 'var(--color-action-primary)', color: 'var(--color-action-primary-fg)' }}
               >
                 <CheckCircle2 className="h-4 w-4" />
@@ -371,7 +398,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
             <div className="min-w-0 space-y-3 lg:col-span-7">
               <div className="flex items-center justify-between text-xs" style={{ color: 'var(--color-text-muted)' }}>
                 <span>{lang === 'ar' ? 'أعلى المقاطع المسترجعة مع المصدر:' : 'Top retrieved chunks with source markers:'}</span>
-                <span className="ltr-isolate font-mono">{ragChunks.length} chunks indexed</span>
+                <span className="ltr-isolate font-mono tabular-nums">{ragChunks.length} chunks indexed</span>
               </div>
               {ragChunks.slice(0, 4).map((chunk, i) => (
                 <div
@@ -379,7 +406,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
                   className="ltr-isolate rounded-xl border p-3.5 text-xs"
                   style={{
                     backgroundColor: 'var(--color-surface-2)',
-                    borderColor: i === 0 && chunk.score > 0 ? 'var(--color-cyan)' : 'var(--color-border)',
+                    borderColor: i === 0 && chunk.score > 0 ? 'var(--color-action-primary)' : 'var(--color-border)',
                   }}
                 >
                   <div className="mb-1.5 flex items-center justify-between font-mono">
@@ -398,7 +425,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
         </section>
       )}
 
-      {/* Lab 3: Agent Tool Loop with Policy Decision Check */}
+      {/* Lab 3: Agent Tool Loop */}
       {slug === 'agent-loop' && (
         <section className="space-y-5">
           <ConceptDiagram id="agent-loop" lang={lang} />
@@ -423,10 +450,10 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
                     setSelectedTool(tool);
                     setAgentStep(0);
                   }}
-                  className="ltr-isolate min-h-[44px] rounded-xl border px-3.5 font-mono text-xs font-semibold"
+                  className="ltr-isolate min-h-[44px] rounded-xl border px-3.5 font-mono text-xs font-semibold whitespace-nowrap"
                   style={{
                     backgroundColor: selectedTool === tool ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
-                    borderColor: selectedTool === tool ? 'var(--color-cyan)' : 'var(--color-border)',
+                    borderColor: selectedTool === tool ? 'var(--color-action-primary)' : 'var(--color-border)',
                     color: 'var(--color-text-primary)',
                   }}
                 >
@@ -444,7 +471,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
                     className="rounded-xl border p-4 transition-opacity"
                     style={{
                       backgroundColor: 'var(--color-surface-2)',
-                      borderColor: active ? 'var(--color-cyan)' : 'var(--color-border)',
+                      borderColor: active ? 'var(--color-action-primary)' : 'var(--color-border)',
                       opacity: active ? 1 : 0.45,
                     }}
                   >
@@ -463,7 +490,11 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
               <button
                 type="button"
                 onClick={() => setAgentStep((s) => Math.min(2, s + 1))}
-                className="brand-gradient-bg inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 text-xs font-bold text-[#07111D] sm:text-sm"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-6 text-xs font-bold whitespace-nowrap sm:text-sm"
+                style={{
+                  backgroundColor: 'var(--color-action-primary)',
+                  color: 'var(--color-action-primary-fg)',
+                }}
               >
                 <Play className="h-4 w-4" />
                 <span>
@@ -478,7 +509,6 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
               </button>
             </div>
 
-            {/* Policy verification question */}
             <div className="mt-6 border-t pt-5" style={{ borderColor: 'var(--color-border)' }}>
               <p className="text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
                 {lang === 'ar'
@@ -509,7 +539,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
                     className="min-h-[44px] rounded-xl border px-4 text-xs font-semibold sm:text-sm"
                     style={{
                       backgroundColor: agentChallengeChoice === opt.id ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
-                      borderColor: agentChallengeChoice === opt.id ? 'var(--color-cyan)' : 'var(--color-border)',
+                      borderColor: agentChallengeChoice === opt.id ? 'var(--color-action-primary)' : 'var(--color-border)',
                       color: 'var(--color-text-primary)',
                     }}
                   >

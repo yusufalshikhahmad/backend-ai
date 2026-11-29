@@ -1,13 +1,15 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Terminal, RotateCcw, Lightbulb, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { Language, LocalizedText } from '../types/academy';
+import { Language, LocalizedText, TerminalExercise } from '../types/academy';
 import {
   VNode,
   INITIAL_CWD,
   ALLOWLISTED_HELP_TEXT,
   createInitialFs,
+  createInitialEnv,
   executeTerminalCommand,
   areRequiredFilesPresent,
+  evaluateExerciseGoal,
 } from '../engine/terminalFs';
 
 interface HistoryEntry {
@@ -20,45 +22,86 @@ interface HistoryEntry {
 
 interface SimulatedTerminalProps {
   lang: Language;
+  exercise?: TerminalExercise;
   goal?: LocalizedText;
   requiredFiles?: string[];
   hints?: LocalizedText[];
   onGoalComplete?: () => void;
   compact?: boolean;
+  alreadyCompleted?: boolean;
 }
 
 export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
   lang,
+  exercise,
   goal,
   requiredFiles = ['/home/engineer/ai-backend/services/agent-worker/README.md'],
   hints = [],
   onGoalComplete,
   compact = false,
+  alreadyCompleted = false,
 }) => {
-  const [fs, setFs] = useState<VNode>(() => createInitialFs());
-  const [cwd, setCwd] = useState(INITIAL_CWD);
+  const effectiveGoal = exercise?.expectedResult ?? goal;
+  const effectiveHints = exercise?.hints ?? hints;
+  const initCwd = exercise?.initialCwd ?? INITIAL_CWD;
+
+  const [fs, setFs] = useState<VNode>(() => createInitialFs(exercise?.initialFiles));
+  const [cwd, setCwd] = useState(initCwd);
+  const [env, setEnv] = useState<Record<string, string>>(() => createInitialEnv(exercise?.initialEnv));
   const [input, setInput] = useState('');
   const [history, setHistory] = useState<HistoryEntry[]>([
     {
       id: 0,
-      cwd: INITIAL_CWD,
+      cwd: initCwd,
       cmd: 'help',
       output: ALLOWLISTED_HELP_TEXT,
     },
   ]);
   const [cmdLog, setCmdLog] = useState<string[]>([]);
+  const [executedChronological, setExecutedChronological] = useState<string[]>([]);
   const [cmdIndex, setCmdIndex] = useState<number>(-1);
   const [revealedHints, setRevealedHints] = useState(0);
-  const [completed, setCompleted] = useState(false);
+  const [completed, setCompleted] = useState(alreadyCompleted);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Reset terminal cleanly ONLY if switched to a different exercise
+  useEffect(() => {
+    const startCwd = exercise?.initialCwd ?? INITIAL_CWD;
+    setFs(createInitialFs(exercise?.initialFiles));
+    setCwd(startCwd);
+    setEnv(createInitialEnv(exercise?.initialEnv));
+    setHistory([
+      {
+        id: Date.now(),
+        cwd: startCwd,
+        cmd: 'help',
+        output: ALLOWLISTED_HELP_TEXT,
+      },
+    ]);
+    setCmdLog([]);
+    setExecutedChronological([]);
+    setCmdIndex(-1);
+    setRevealedHints(0);
+    setCompleted(alreadyCompleted);
+    setInput('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exercise?.id]);
+
+  useEffect(() => {
+    if (alreadyCompleted) {
+      setCompleted(true);
+    }
+  }, [alreadyCompleted]);
 
   const runCommand = (raw: string) => {
     const trimmed = raw.trim();
     if (!trimmed) return;
     setCmdLog((prev) => [trimmed, ...prev]);
+    const nextChronological = [...executedChronological, trimmed];
+    setExecutedChronological(nextChronological);
     setCmdIndex(-1);
 
-    const res = executeTerminalCommand(fs, cwd, trimmed);
+    const res = executeTerminalCommand(fs, cwd, trimmed, env);
     if (res.clearScreen) {
       setHistory([]);
       setInput('');
@@ -67,41 +110,59 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
 
     setFs(res.nextFs);
     setCwd(res.nextCwd);
+    setEnv(res.nextEnv);
     setHistory((prev) => [
       ...prev,
       { id: Date.now() + Math.random(), cwd, cmd: trimmed, output: res.output, isError: res.isError },
     ]);
     setInput('');
 
-    if (areRequiredFilesPresent(res.nextFs, requiredFiles) && !completed) {
+    const goalMet = exercise
+      ? evaluateExerciseGoal(
+          {
+            fs: res.nextFs,
+            cwd: res.nextCwd,
+            env: res.nextEnv,
+            commandHistory: nextChronological,
+          },
+          exercise.validationRules
+        )
+      : areRequiredFilesPresent(res.nextFs, requiredFiles);
+
+    if (goalMet && !completed) {
       setCompleted(true);
       onGoalComplete?.();
     }
   };
 
   const handleReset = () => {
-    setFs(createInitialFs());
-    setCwd(INITIAL_CWD);
+    const startCwd = exercise?.initialCwd ?? INITIAL_CWD;
+    setFs(createInitialFs(exercise?.initialFiles));
+    setCwd(startCwd);
+    setEnv(createInitialEnv(exercise?.initialEnv));
     setHistory([
       {
         id: Date.now(),
-        cwd: INITIAL_CWD,
+        cwd: startCwd,
         cmd: 'reset',
-        output: 'Virtual filesystem restored to initial state.',
+        output: 'Virtual filesystem and environment restored to exercise initial state.',
       },
     ]);
     setCompleted(false);
+    setExecutedChronological([]);
     setRevealedHints(0);
     setCmdIndex(-1);
     setInput('');
   };
 
-  const quickCommands = [
-    'pwd',
-    'ls -la',
-    'mkdir -p services/agent-worker',
-    'touch services/agent-worker/README.md',
-  ];
+  const quickCommands =
+    exercise?.id === 'ex-aib100-env-config'
+      ? ['cat .env.example', 'cat .gitignore', 'echo "MODEL_PORT=8080" > .env', 'export MODEL_PORT=8080', 'echo $MODEL_PORT']
+      : exercise?.id === 'ex-aib100-logs-perms'
+        ? ['cat logs/api.log | grep ERROR', 'chmod 600 .env', 'chmod +x scripts/start.sh', 'ls -la']
+        : exercise?.id === 'ex-aib100-debug-crash'
+          ? ['ps', 'tail -n 3 logs/api.log', 'cat .env', 'chmod 600 .env', 'export MODEL_API_KEY=local-dev-key']
+          : ['pwd', 'ls -la', 'mkdir -p services/agent-worker', 'touch services/agent-worker/README.md'];
 
   return (
     <div
@@ -128,10 +189,10 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {hints.length > 0 && revealedHints < hints.length && (
+          {effectiveHints.length > 0 && revealedHints < effectiveHints.length && (
             <button
               type="button"
-              onClick={() => setRevealedHints((h) => Math.min(hints.length, h + 1))}
+              onClick={() => setRevealedHints((h) => Math.min(effectiveHints.length, h + 1))}
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors"
               style={{
                 backgroundColor: 'var(--color-surface-1)',
@@ -141,7 +202,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
             >
               <Lightbulb className="h-3.5 w-3.5" />
               <span>
-                {lang === 'ar' ? `تلميح (${revealedHints}/${hints.length})` : `Hint (${revealedHints}/${hints.length})`}
+                {lang === 'ar' ? `تلميح (${revealedHints}/${effectiveHints.length})` : `Hint (${revealedHints}/${effectiveHints.length})`}
               </span>
             </button>
           )}
@@ -162,7 +223,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
       </div>
 
       {/* Goal Banner */}
-      {goal && (
+      {effectiveGoal && (
         <div
           className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-xs sm:text-sm"
           style={{
@@ -174,7 +235,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
             {completed && <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--color-success)' }} />}
             <span style={{ color: completed ? 'var(--color-success)' : 'var(--color-text-secondary)' }}>
               <strong className="font-semibold">{lang === 'ar' ? 'الهدف: ' : 'Goal: '}</strong>
-              {goal[lang]}
+              {effectiveGoal[lang]}
             </span>
           </div>
           {completed && (
@@ -185,13 +246,24 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
         </div>
       )}
 
+      {/* Completion Explanation */}
+      {completed && exercise?.completionExplanation && (
+        <div
+          role="status"
+          className="border-b px-4 py-2.5 text-xs sm:text-sm"
+          style={{ backgroundColor: 'var(--color-success-bg)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
+        >
+          {exercise.completionExplanation[lang]}
+        </div>
+      )}
+
       {/* Progressive Hints */}
       {revealedHints > 0 && (
         <div
           className="border-b px-4 py-2.5 text-xs"
           style={{ backgroundColor: 'var(--color-warning-bg)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
         >
-          {hints.slice(0, revealedHints).map((h, idx) => (
+          {effectiveHints.slice(0, revealedHints).map((h, idx) => (
             <div key={idx} className="py-0.5">
               • {h[lang]}
             </div>

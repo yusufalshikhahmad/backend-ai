@@ -46,8 +46,33 @@ export type BlockType =
   | 'prediction'
   | 'terminal_sim'
   | 'quiz'
+  | 'misconceptions'
   | 'reflection'
+  | 'project_link'
   | 'source';
+
+export const ALLOWED_BLOCK_TYPES: readonly BlockType[] = [
+  'outcome',
+  'text',
+  'callout',
+  'diagram',
+  'code',
+  'prediction',
+  'terminal_sim',
+  'quiz',
+  'misconceptions',
+  'reflection',
+  'project_link',
+  'source',
+];
+
+export type DiagramId =
+  | 'linux-tree'
+  | 'env-flow'
+  | 'permissions-pipes'
+  | 'service-debug'
+  | 'rag-flow'
+  | 'agent-loop';
 
 export interface LessonBlock {
   id: string;
@@ -58,7 +83,11 @@ export interface LessonBlock {
   calloutTone?: 'info' | 'warning' | 'tip';
   code?: string;
   language?: string;
-  diagramId?: 'linux-tree' | 'rag-flow' | 'agent-loop';
+  diagramId?: DiagramId;
+  misconceptions?: Array<{
+    mistake: LocalizedText;
+    correction: LocalizedText;
+  }>;
   predictionConfig?: {
     prompt: LocalizedText;
     snippet: string;
@@ -68,6 +97,7 @@ export interface LessonBlock {
     explanation: LocalizedText;
   };
   terminalConfig?: {
+    exerciseId?: string;
     goal: LocalizedText;
     expectedPath?: string;
     requiredFiles?: string[];
@@ -75,6 +105,11 @@ export interface LessonBlock {
     hints: LocalizedText[];
   };
   quizQuestionId?: string;
+  projectLinkConfig?: {
+    projectSlug: string;
+    milestoneId: string;
+    rationale: LocalizedText;
+  };
 }
 
 export interface Lesson {
@@ -90,6 +125,38 @@ export interface Lesson {
   blocks: LessonBlock[];
   nextLessonSlug?: string;
   nextLabSlug?: string;
+}
+
+export interface TerminalSeedFile {
+  path: string;
+  content: string;
+  mode?: string;
+}
+
+export interface TerminalValidationRules {
+  requiredFiles?: string[];
+  fileContentChecks?: Array<{ path: string; includes: string }>;
+  requiredModes?: Array<{ path: string; mode: string }>;
+  requiredEnv?: Record<string, string>;
+  requiredCwd?: string;
+  requiredCommands?: string[];
+}
+
+export interface TerminalExercise {
+  id: string;
+  courseCode: string;
+  lessonSlug: string;
+  title: LocalizedText;
+  learningObjective: LocalizedText;
+  instructions: LocalizedText[];
+  allowedCommands: string[];
+  expectedResult: LocalizedText;
+  hints: LocalizedText[];
+  completionExplanation: LocalizedText;
+  initialCwd: string;
+  initialEnv: Record<string, string>;
+  initialFiles?: TerminalSeedFile[];
+  validationRules: TerminalValidationRules;
 }
 
 export type QuestionType = 'single_choice' | 'multiple_select' | 'ordering' | 'short_answer';
@@ -127,6 +194,9 @@ export interface ProjectMilestone {
   id: string;
   title: LocalizedText;
   description: LocalizedText;
+  linkedLessonSlug?: string;
+  linkedExerciseIds?: string[];
+  acceptanceCriteria?: LocalizedText[];
   deliverables: LocalizedText[];
 }
 
@@ -136,10 +206,13 @@ export interface ProjectBrief {
   courseCode: string;
   title: LocalizedText;
   summary: LocalizedText;
+  scenario?: LocalizedText;
+  expectedOutcome?: LocalizedText;
   verifiedSource: boolean;
   prerequisites: string[];
   milestones: ProjectMilestone[];
   rubric: LocalizedText[];
+  reflectionQuestions?: LocalizedText[];
 }
 
 export interface ProjectProgress {
@@ -158,6 +231,7 @@ export interface LearnerState {
   reflections: Record<string, string>;
   attempts: Record<string, AttemptRecord>;
   completedLabs: string[];
+  completedExercises: string[];
   projects: Record<string, ProjectProgress>;
   demoReviewLoaded: boolean;
 }

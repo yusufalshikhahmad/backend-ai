@@ -16,7 +16,8 @@ const AppRouter: React.FC = () => {
   const { route, lang } = useAcademy();
 
   const renderPage = () => {
-    const cleanRoute = route.length > 1 && route.endsWith('/') ? route.slice(0, -1) : route;
+    const pathnameOnly = route.split('?')[0] || '/';
+    const cleanRoute = pathnameOnly.length > 1 && pathnameOnly.endsWith('/') ? pathnameOnly.slice(0, -1) : pathnameOnly;
 
     if (cleanRoute === '/' || cleanRoute === '') {
       return <HomePage />;
@@ -66,7 +67,7 @@ const AppRouter: React.FC = () => {
         lang={lang}
         titleAr="الصفحة المطلوبة غير موجودة"
         titleEn="Page Not Found"
-        descriptionAr={`المسار "${route}" غير متاح في هذه النسخة الأولية (Prototype 0.1).`}
+        descriptionAr={`المسار "${route}" غير متاح في هذه النسخة الأولية (Prototype 0.2).`}
         descriptionEn={`The route "${route}" does not exist in this prototype.`}
         primaryCtaPath="/"
         primaryCtaAr="العودة إلى الرئيسية"
@@ -90,7 +91,7 @@ const AppRouter: React.FC = () => {
         }}
       >
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-2">
-          <span className="ltr-isolate font-mono">AI Engineering Academy • Prototype 0.1 (Stage 1 Stabilized)</span>
+          <span className="ltr-isolate font-mono">AI Engineering Academy • Prototype 0.2 (Stage 2 AIB-100 Draft PDF Pending)</span>
           <span>
             {lang === 'ar'
               ? 'الطرفية والتقدّم يعملان محلياً في المتصفح (Safe Sandbox & localStorage)'

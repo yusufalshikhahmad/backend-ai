@@ -17,6 +17,7 @@ export const DEFAULT_LEARNER_STATE: LearnerState = {
   reflections: {},
   attempts: {},
   completedLabs: [],
+  completedExercises: [],
   projects: {},
   demoReviewLoaded: false,
 };
@@ -93,6 +94,10 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
       ? parsed.completedLabs.filter((x): x is string => typeof x === 'string')
       : [];
 
+    const completedExercises = Array.isArray(parsed.completedExercises)
+      ? parsed.completedExercises.filter((x): x is string => typeof x === 'string')
+      : [];
+
     const projects: LearnerState['projects'] = {};
     if (isPlainObject(parsed.projects)) {
       for (const [slug, p] of Object.entries(parsed.projects)) {
@@ -123,6 +128,7 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
       reflections,
       attempts,
       completedLabs,
+      completedExercises,
       projects,
       demoReviewLoaded: Boolean(parsed.demoReviewLoaded),
     };

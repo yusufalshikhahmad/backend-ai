@@ -1,8 +1,8 @@
 import React from 'react';
-import { Language } from '../types/academy';
+import { DiagramId, Language } from '../types/academy';
 
 interface ConceptDiagramProps {
-  id: 'linux-tree' | 'rag-flow' | 'agent-loop';
+  id: DiagramId;
   lang: Language;
 }
 
@@ -63,6 +63,139 @@ export const ConceptDiagram: React.FC<ConceptDiagramProps> = ({ id, lang }) => {
           {lang === 'ar'
             ? 'توضيح: تبدأ كل المسارات المطلقة من الجذر / بينما يعيش مشروعك عادةً داخل /home/engineer/ai-backend.'
             : 'Illustration: Absolute paths anchor at /, while your engineering workspace lives under /home/engineer/ai-backend.'}
+        </figcaption>
+      </figure>
+    );
+  }
+
+  if (id === 'env-flow') {
+    return (
+      <figure
+        className="rounded-2xl border p-4 sm:p-5"
+        style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+      >
+        <div className="ltr-isolate overflow-x-auto">
+          <svg
+            viewBox="0 0 660 175"
+            className="mx-auto w-full max-w-[640px]"
+            role="img"
+            aria-label={lang === 'ar' ? 'مخطط عزل الأسرار ومتغيرات البيئة' : 'Environment variables and .env isolation diagram'}
+          >
+            <rect x="14" y="42" width="142" height="72" rx="12" fill="var(--color-surface-1)" stroke="var(--color-cyan)" />
+            <text x="85" y="72" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">.env.example</text>
+            <text x="85" y="94" textAnchor="middle" fill="var(--color-success)" fontSize="11">Committed to Git</text>
+
+            <path d="M156 78 H196" stroke="var(--color-cyan)" strokeWidth="2" />
+
+            <rect x="196" y="42" width="145" height="72" rx="12" fill="var(--color-surface-1)" stroke="var(--color-warning)" />
+            <text x="268" y="72" textAnchor="middle" fill="var(--color-warning)" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">.env (mode 600)</text>
+            <text x="268" y="94" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11">Ignored via .gitignore</text>
+
+            <path d="M341 78 H381" stroke="var(--color-blue)" strokeWidth="2" />
+
+            <rect x="381" y="42" width="130" height="72" rx="12" fill="var(--color-surface-1)" stroke="var(--color-blue)" />
+            <text x="446" y="72" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">export VAR=val</text>
+            <text x="446" y="94" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11">Shell Environment</text>
+
+            <path d="M511 78 H545" stroke="var(--color-violet)" strokeWidth="2" />
+
+            <rect x="545" y="42" width="102" height="72" rx="12" fill="var(--color-surface-1)" stroke="var(--color-success)" />
+            <text x="596" y="72" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">FastAPI</text>
+            <text x="596" y="94" textAnchor="middle" fill="var(--color-success)" fontSize="11">os.environ</text>
+          </svg>
+        </div>
+        <figcaption className="mt-3 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+          {lang === 'ar'
+            ? 'عزل القالب العام عن ملف الأسرار المحلي يحمي المفاتيح في المستودع ويجعل الإعداد واضحاً لأي مهندس جديد.'
+            : 'Separating .env.example from a gitignored .env keeps credentials out of version control while guiding runtime setup.'}
+        </figcaption>
+      </figure>
+    );
+  }
+
+  if (id === 'permissions-pipes') {
+    return (
+      <figure
+        className="rounded-2xl border p-4 sm:p-5"
+        style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+      >
+        <div className="ltr-isolate overflow-x-auto">
+          <svg
+            viewBox="0 0 660 190"
+            className="mx-auto w-full max-w-[640px]"
+            role="img"
+            aria-label={lang === 'ar' ? 'مخطط أذونات Linux وتدفق الأنابيب' : 'Linux permissions octal breakdown and pipe flow'}
+          >
+            <rect x="20" y="16" width="190" height="72" rx="12" fill="var(--color-surface-1)" stroke="var(--color-cyan)" />
+            <text x="115" y="42" textAnchor="middle" fill="var(--color-cyan)" fontSize="13" fontWeight="700" fontFamily="JetBrains Mono, monospace">chmod 600 .env</text>
+            <text x="115" y="64" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11" fontFamily="JetBrains Mono, monospace">Owner rw- | Grp --- | Oth ---</text>
+
+            <rect x="235" y="16" width="190" height="72" rx="12" fill="var(--color-surface-1)" stroke="var(--color-success)" />
+            <text x="330" y="42" textAnchor="middle" fill="var(--color-success)" fontSize="13" fontWeight="700" fontFamily="JetBrains Mono, monospace">chmod +x start.sh</text>
+            <text x="330" y="64" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11" fontFamily="JetBrains Mono, monospace">Mode 755 (-rwxr-xr-x)</text>
+
+            <rect x="450" y="16" width="190" height="72" rx="12" fill="var(--color-surface-1)" stroke="var(--color-error)" />
+            <text x="545" y="42" textAnchor="middle" fill="var(--color-error)" fontSize="13" fontWeight="700" fontFamily="JetBrains Mono, monospace">Avoid chmod 777</text>
+            <text x="545" y="64" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11" fontFamily="JetBrains Mono, monospace">Unsafe world rwx</text>
+
+            <rect x="35" y="114" width="165" height="54" rx="10" fill="var(--color-surface-1)" stroke="var(--color-border-strong)" />
+            <text x="117" y="145" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontFamily="JetBrains Mono, monospace">cat logs/api.log</text>
+
+            <path d="M200 141 H245" stroke="var(--color-cyan)" strokeWidth="2" />
+            <rect x="245" y="114" width="165" height="54" rx="10" fill="var(--color-surface-1)" stroke="var(--color-blue)" />
+            <text x="327" y="145" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontFamily="JetBrains Mono, monospace">| grep ERROR</text>
+
+            <path d="M410 141 H455" stroke="var(--color-violet)" strokeWidth="2" />
+            <rect x="455" y="114" width="165" height="54" rx="10" fill="var(--color-surface-1)" stroke="var(--color-violet)" />
+            <text x="537" y="145" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontFamily="JetBrains Mono, monospace">| wc -l → count</text>
+          </svg>
+        </div>
+        <figcaption className="mt-3 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+          {lang === 'ar'
+            ? 'تطبيق أقل صلاحية (600 للأسرار / 755 للسكربتات) مع تمرير السجلات عبر الأنبوب | لعزل الأخطاء بدقة.'
+            : 'Enforce least-privilege modes (600 secrets / 755 scripts) and compose pipelines with | to isolate errors fast.'}
+        </figcaption>
+      </figure>
+    );
+  }
+
+  if (id === 'service-debug') {
+    return (
+      <figure
+        className="rounded-2xl border p-4 sm:p-5"
+        style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+      >
+        <div className="ltr-isolate overflow-x-auto">
+          <svg
+            viewBox="0 0 660 165"
+            className="mx-auto w-full max-w-[640px]"
+            role="img"
+            aria-label={lang === 'ar' ? 'منهجية تشخيص أعطال خدمات Linux' : 'Systematic Linux service troubleshooting workflow'}
+          >
+            <rect x="14" y="45" width="136" height="62" rx="12" fill="var(--color-surface-1)" stroke="var(--color-cyan)" />
+            <text x="82" y="72" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontWeight="700">1. Path & Files</text>
+            <text x="82" y="92" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11" fontFamily="JetBrains Mono, monospace">pwd && ls -la</text>
+
+            <path d="M150 76 H184" stroke="var(--color-cyan)" strokeWidth="2" />
+            <rect x="184" y="45" width="136" height="62" rx="12" fill="var(--color-surface-1)" stroke="var(--color-blue)" />
+            <text x="252" y="72" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontWeight="700">2. Processes</text>
+            <text x="252" y="92" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11" fontFamily="JetBrains Mono, monospace">ps (exit code 0/1)</text>
+
+            <path d="M320 76 H354" stroke="var(--color-blue)" strokeWidth="2" />
+            <rect x="354" y="45" width="136" height="62" rx="12" fill="var(--color-surface-1)" stroke="var(--color-warning)" />
+            <text x="422" y="72" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontWeight="700">3. Logs Triage</text>
+            <text x="422" y="92" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11" fontFamily="JetBrains Mono, monospace">tail | grep ERROR</text>
+
+            <path d="M490 76 H520" stroke="var(--color-violet)" strokeWidth="2" />
+            <rect x="520" y="45" width="128" height="62" rx="12" fill="var(--color-surface-1)" stroke="var(--color-success)" />
+            <text x="584" y="72" textAnchor="middle" fill="var(--color-success)" fontSize="12" fontWeight="700">4. Targeted Fix</text>
+            <text x="584" y="92" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11" fontFamily="JetBrains Mono, monospace">chmod / export</text>
+          </svg>
+        </div>
+        <figcaption className="mt-3 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+          {lang === 'ar'
+            ? 'تشخيص قائم على الدليل: تأكد من المسار والملفات ← افحص العمليات ← اقرأ السجلات ← عالج السبب الجذري.'
+            : 'Evidence-driven triage: check path & files → inspect processes → read logs → apply targeted repair.'}
         </figcaption>
       </figure>
     );

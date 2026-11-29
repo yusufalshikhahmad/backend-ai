@@ -2,41 +2,41 @@
 
 This plan replaces the original linear Stage 0–10 roadmap with milestones based on the code now present. Work is staged so each increment is demoable, testable and useful to students.
 
-## Stage 0 — Prototype inventory & reproducibility (NOW)
+## Stage 0 — Prototype inventory & reproducibility (DONE)
 **Goal:** establish the exact state and make everyone able to run the same code.
 - Update README and status labels.
-- Node version, lockfile, clean-install instructions.
+- Node version, lockfile (`package-lock.json`), clean-install instructions (`npm ci`).
 - Typecheck, production build and record results.
 - Establish issues, test plan, demo data/reset steps.
-- CI: install → lint/typecheck → build.
-**Deliverable:** reproducible Prototype 0.1.
-**Gate:** clean clone builds; no unreported errors; current feature/limitation list verified.
+- CI: install → lint/typecheck → test → content:validate → build.
+**Deliverable:** reproducible Prototype 0.1 / 0.2.
+**Gate:** clean clone builds (`npm ci`); no unreported errors; current feature/limitation list verified.
 
-## Stage 1 — UX and correctness stabilization
+## Stage 1 — UX and correctness stabilization (DONE)
 **Goal:** make the existing journeys reliable before adding features.
 - Central route table; unknown slug and route 404s; browser back/forward.
 - Generic prerequisite graph evaluator and course state definitions.
 - Review queue: actual due items only, sample/demo mode separate, active item updates.
 - Checkpoint reset, repeated-submit, hint-count, feedback focus and keyboard fixes.
 - Terminal simulator command/goal/reset test coverage and truthful help.
-- localStorage schema version/migration/corruption handling.
+- localStorage schema version/migration/corruption handling (`schemaVersion: 2`).
 - Error boundary and empty/loading states.
 **Deliverable:** stable core flows.
-**Gate:** automated unit tests for grading, progress, course state, review scheduler, terminal path resolution; manual route and mobile smoke test passes.
+**Gate:** automated unit tests for grading, progress, course state, review scheduler, terminal path resolution; route and mobile smoke test passes.
 
-## Stage 2 — Content foundation & AIB-100 complete
+## Stage 2 — Content foundation & AIB-100 complete (IMPLEMENTED — PENDING OFFICIAL PDF SIGN-OFF)
 **Goal:** prove the learning methodology with one high-quality course, not 16 thin courses.
-- Crosswalk each AIB-100 objective to PDF page/section and lesson block.
-- Review technical correctness, Arabic language, examples and command safety.
-- Lesson: motivation → measurable objectives → concept → visual → worked example → prediction → practice → hints → checkpoint → reflection → project.
-- Linux lab: task steps, allowlisted simulator, required commands/goal, hint ladder, expected state, reset.
-- Quiz bank: misconceptions, objective grading, explanations, retry rules.
-- Project brief, milestones, rubric and instructor review.
-- Add content schema and validation CLI.
-**Deliverable:** reviewed AIB-100 module ready for learner pilot.
-**Gate:** source traceability; content QA checklist signed; learner can complete end-to-end without instructor intervention.
+- Crosswalk each AIB-100 objective to internal docs & placeholder PDF mapping (`content/curriculum/aib-100-source-map.md`, `verifiedSource: false` pending owner PDF).
+- Technical correctness, bilingual Arabic/English copy, examples, and allowlisted command safety.
+- 4 sequential lessons (`src/data/aib100Lessons.ts`): motivation → measurable outcomes → concept → SVG visual → worked example → prediction → terminal exercise → hints → misconceptions → checkpoint → reflection → project link.
+- Linux lab (`src/data/terminalExercises.ts`, `src/engine/terminalFs.ts`): 4 sequential exercises, virtual permissions (`chmod`), `export`/`env`, pipes/filters, `ps`, goal evaluation, and reset.
+- Quiz bank (`src/data/aib100Questions.ts`): 12 questions with misconceptions, objective grading, self-rubric disclosure, explanations, and retry rules.
+- Project brief (`proj-aib100-env-audit`), 4 milestones, acceptance criteria, rubric, and evidence readiness engine (`src/engine/projectEvidence.ts`).
+- Content schema and validation CLI (`src/engine/contentValidator.ts`, `npm run content:validate`).
+**Deliverable:** complete interactive AIB-100 module ready for PDF cross-check and Stage 4 pilot.
+**Gate:** automated content validation green; build/test/E2E green; PDF page/section cross-check awaits official PDF file upload.
 
-## Stage 3 — Learning engine MVP
+## Stage 3 — Learning engine MVP (NEXT)
 **Goal:** turn lesson data into a reusable platform rather than page-specific experiences.
 - Versioned lesson-block schema and renderer.
 - Generic quiz engine (single, multiple, ordering; short answer self-review clearly labelled).

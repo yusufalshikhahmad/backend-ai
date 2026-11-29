@@ -1,13 +1,32 @@
-import React, { useState, useMemo } from 'react';
-import { Terminal, Search, Cpu, CheckCircle2, Play, Target, AlertTriangle } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Terminal, Search, Cpu, CheckCircle2, Play, Target, AlertTriangle, ListChecks } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { SimulatedTerminal } from '../components/SimulatedTerminal';
 import { ConceptDiagram } from '../components/ConceptDiagrams';
 import { NotFoundState } from '../components/NotFoundState';
 import { TOY_RAG_CORPUS, chunkAndRetrieve } from '../engine/ragSim';
+import { TERMINAL_EXERCISES, AIB100_LAB_EXERCISES_ORDER } from '../data/terminalExercises';
 
 export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
-  const { lang, navigate, learner, markLabCompleted } = useAcademy();
+  const { lang, navigate, route, learner, markLabCompleted, markExerciseCompleted } = useAcademy();
+
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string>(() => {
+    const queryStr = typeof window !== 'undefined' ? window.location.search : '';
+    const paramEx = new URLSearchParams(queryStr).get('ex');
+    if (paramEx && TERMINAL_EXERCISES[paramEx]) return paramEx;
+    return (
+      AIB100_LAB_EXERCISES_ORDER.find((id) => !learner.completedExercises.includes(id)) ??
+      AIB100_LAB_EXERCISES_ORDER[0]
+    );
+  });
+
+  useEffect(() => {
+    const queryStr = route.includes('?') ? route.slice(route.indexOf('?')) : '';
+    const paramEx = new URLSearchParams(queryStr).get('ex');
+    if (paramEx && TERMINAL_EXERCISES[paramEx]) {
+      setSelectedExerciseId(paramEx);
+    }
+  }, [route]);
 
   // RAG Playground state
   const [chunkSize, setChunkSize] = useState(90);
@@ -47,6 +66,9 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
       />
     );
   }
+
+  const activeExercise = TERMINAL_EXERCISES[selectedExerciseId] ?? TERMINAL_EXERCISES[AIB100_LAB_EXERCISES_ORDER[0]];
+  const completedCount = AIB100_LAB_EXERCISES_ORDER.filter((id) => learner.completedExercises.includes(id)).length;
 
   const verifyRagTask = () => {
     const topTwoText = ragChunks
@@ -135,32 +157,90 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
         </div>
       </div>
 
-      {/* Lab 1: Linux Simulator */}
+      {/* Lab 1: Multi-Exercise Linux Simulator */}
       {slug === 'linux-aib100' && (
-        <section className="space-y-4">
-          <div className="rounded-2xl border p-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
-            <h2 className="text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>
-              {lang === 'ar' ? 'مهمة AIB-100: تجهيز بنية خدمة جديدة' : 'AIB-100 Task: Scaffold a New Service Directory'}
-            </h2>
-            <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-              {lang === 'ar'
-                ? 'استخدم pwd و ls -la لاستكشاف المجلد الحالي، ثم أنشئ المجلد services/agent-worker وداخله الملف README.md للتحقق من إتمام المختبر.'
-                : 'Use pwd and ls -la to inspect the workspace, then create services/agent-worker and README.md inside it.'}
+        <section className="space-y-5">
+          {/* Exercise Selector Strip */}
+          <div className="rounded-2xl border p-4 sm:p-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ListChecks className="h-4 w-4" style={{ color: 'var(--color-cyan)' }} />
+                <h2 className="text-sm font-bold sm:text-base" style={{ color: 'var(--color-text-primary)' }}>
+                  {lang === 'ar' ? 'تمارين مختبر AIB-100 المتدرجة' : 'AIB-100 Sequential Linux Exercises'}
+                </h2>
+              </div>
+              <span className="ltr-isolate font-mono text-xs font-semibold" style={{ color: 'var(--color-accent-text)' }}>
+                {completedCount}/{AIB100_LAB_EXERCISES_ORDER.length} {lang === 'ar' ? 'مكتمل' : 'completed'}
+              </span>
+            </div>
+
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {AIB100_LAB_EXERCISES_ORDER.map((exId, idx) => {
+                const ex = TERMINAL_EXERCISES[exId];
+                const active = exId === activeExercise.id;
+                const done = learner.completedExercises.includes(exId);
+                return (
+                  <button
+                    key={exId}
+                    type="button"
+                    onClick={() => setSelectedExerciseId(exId)}
+                    className="flex min-w-0 items-center justify-between gap-2 rounded-xl border p-3 text-start text-xs font-semibold transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
+                      borderColor: active ? 'var(--color-cyan)' : 'var(--color-border)',
+                      color: 'var(--color-text-primary)',
+                    }}
+                  >
+                    <span className="line-clamp-2">
+                      {idx + 1}. {ex.title[lang]}
+                    </span>
+                    <CheckCircle2
+                      className="h-4 w-4 shrink-0"
+                      style={{ color: done ? 'var(--color-success)' : 'var(--color-text-muted)' }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Active Exercise Brief */}
+          <div className="rounded-2xl border p-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                {activeExercise.title[lang]}
+              </h3>
+              <button
+                type="button"
+                onClick={() => navigate(`/lesson/${activeExercise.lessonSlug}`)}
+                className="text-xs font-semibold underline"
+                style={{ color: 'var(--color-accent-text)' }}
+              >
+                {lang === 'ar' ? 'العودة للدرس المرتبط' : 'Open Linked Lesson'}
+              </button>
+            </div>
+            <p className="mt-1.5 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+              <strong>{lang === 'ar' ? 'الهدف التعليمي: ' : 'Objective: '}</strong>
+              {activeExercise.learningObjective[lang]}
+            </p>
+
+            <ol className="mt-3 list-inside list-decimal space-y-1 text-xs sm:text-sm" style={{ color: 'var(--color-text-primary)' }}>
+              {activeExercise.instructions.map((step, i) => (
+                <li key={i}>{step[lang]}</li>
+              ))}
+            </ol>
+
+            <p className="mt-3 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+              <span>{lang === 'ar' ? 'الأوامر المسموحة هنا: ' : 'Allowlisted commands: '}</span>
+              <span className="ltr-isolate font-mono">{activeExercise.allowedCommands.join(', ')}</span>
             </p>
           </div>
 
           <SimulatedTerminal
             lang={lang}
-            goal={{
-              ar: 'إنشاء /home/engineer/ai-backend/services/agent-worker/README.md',
-              en: 'Create /home/engineer/ai-backend/services/agent-worker/README.md',
-            }}
-            requiredFiles={['/home/engineer/ai-backend/services/agent-worker/README.md']}
-            hints={[
-              { ar: 'تحقق من موقعك أولاً بالأمر pwd ثم أنشئ المجلد: mkdir -p services/agent-worker', en: 'Check location with pwd then run: mkdir -p services/agent-worker' },
-              { ar: 'أنشئ الملف المطلوب: touch services/agent-worker/README.md', en: 'Create the target file: touch services/agent-worker/README.md' },
-            ]}
-            onGoalComplete={() => markLabCompleted('linux-aib100')}
+            exercise={activeExercise}
+            alreadyCompleted={learner.completedExercises.includes(activeExercise.id)}
+            onGoalComplete={() => markExerciseCompleted(activeExercise.id)}
           />
         </section>
       )}
@@ -189,8 +269,8 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
             </div>
           </div>
 
-          <div className="grid gap-5 rounded-2xl border p-5 lg:grid-cols-12" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
-            <div className="space-y-4 lg:col-span-5">
+          <div className="grid gap-5 rounded-2xl border p-4 sm:p-5 lg:grid-cols-12" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
+            <div className="min-w-0 space-y-4 lg:col-span-5">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold" style={{ color: 'var(--color-text-primary)' }}>
                   {lang === 'ar' ? 'ضبط معاملات التقطيع والاسترجاع' : 'Chunking & Query Controls'}
@@ -287,7 +367,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
               )}
             </div>
 
-            <div className="space-y-3 lg:col-span-7">
+            <div className="min-w-0 space-y-3 lg:col-span-7">
               <div className="flex items-center justify-between text-xs" style={{ color: 'var(--color-text-muted)' }}>
                 <span>{lang === 'ar' ? 'أعلى المقاطع المسترجعة مع المصدر:' : 'Top retrieved chunks with source markers:'}</span>
                 <span className="ltr-isolate font-mono">{ragChunks.length} chunks indexed</span>

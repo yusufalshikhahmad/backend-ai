@@ -148,7 +148,10 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
               {lang === 'ar' ? 'الوحدات والدروس المتاحة' : 'Modules & Activities'}
             </h2>
             <div className="space-y-3">
-              {selectedCourse.modules.map((mod) => (
+              {selectedCourse.modules.map((mod) => {
+                const modDoneIds = mod.lessonSlug ? (learner.completedBlockIds[mod.lessonSlug] ?? []) : [];
+                const modLessonDone = modDoneIds.length > 0;
+                return (
                 <div
                   key={mod.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
@@ -160,6 +163,11 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
                     </h3>
                     <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                       ~{mod.estimatedMinutes} {lang === 'ar' ? 'دقيقة' : 'min'}
+                      {modLessonDone && (
+                        <span className="ms-2 font-semibold" style={{ color: 'var(--color-cyan)' }}>
+                          • {modDoneIds.length} {lang === 'ar' ? 'خطوات منجزة' : 'blocks completed'}
+                        </span>
+                      )}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -192,7 +200,8 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -209,8 +218,8 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
           </h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
             {lang === 'ar'
-              ? '١٦ مقرراً موزعة على ٤ فصول. المحتوى الفعلي الجاهز حالياً هو AIB-100 ومعاينة AIB-302 و AIB-303.'
-              : '16 catalog courses across 4 semesters. Active interactive lessons currently cover AIB-100 plus AIB-302/AIB-303 previews.'}
+              ? '١٦ مقرراً موزعة على ٤ فصول. يغطي AIB-100 حالياً مساراً تفاعلياً كاملاً (٤ دروس، ٤ تمارين طرفية، ١٢ سؤالاً، ومشروعاً) مع معاينة لـ AIB-302 و AIB-303.'
+              : '16 catalog courses across 4 semesters. AIB-100 now includes a full 4-lesson interactive track (4 terminal exercises, 12 questions, 1 project) plus AIB-302/AIB-303 previews.'}
           </p>
         </div>
 
@@ -291,7 +300,7 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
                           key={course.id}
                           type="button"
                           onClick={() => navigate(`/course/${course.slug}`)}
-                          className="flex flex-col justify-between rounded-2xl border p-4 text-start transition-colors hover:opacity-95"
+                          className="flex min-w-0 flex-col justify-between rounded-2xl border p-4 text-start transition-colors hover:opacity-95"
                           style={{
                             backgroundColor: 'var(--color-surface-2)',
                             borderColor: isActiveFocus ? 'var(--color-cyan)' : 'var(--color-border)',

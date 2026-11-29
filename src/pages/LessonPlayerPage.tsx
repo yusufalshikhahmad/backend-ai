@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   CheckCircle2,
   Copy,
@@ -10,14 +10,24 @@ import {
   ChevronLeft,
   Terminal,
   BookOpen,
+  FolderKanban,
+  XCircle,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { LESSONS, QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
+import { TERMINAL_EXERCISES } from '../data/terminalExercises';
 import { ConceptDiagram } from '../components/ConceptDiagrams';
 import { SimulatedTerminal } from '../components/SimulatedTerminal';
 import { QuizCheckpoint } from '../components/QuizCheckpoint';
 import { NotFoundState } from '../components/NotFoundState';
-import { LessonBlock } from '../types/academy';
+import { BlockType, LessonBlock } from '../types/academy';
+
+const INTERACTIVE_BLOCK_TYPES: ReadonlySet<BlockType> = new Set([
+  'prediction',
+  'terminal_sim',
+  'quiz',
+  'reflection',
+]);
 
 export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
   const {
@@ -27,7 +37,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
     markBlockCompleted,
     setLastLessonBlock,
     saveReflection,
-    markLabCompleted,
+    markExerciseCompleted,
   } = useAcademy();
 
   const lesson = LESSONS[slug];
@@ -41,6 +51,16 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
   const [reflectionText, setReflectionText] = useState(() => (lesson ? learner.reflections[lesson.slug] ?? '' : ''));
   const [reflectionSaved, setReflectionSaved] = useState(false);
 
+  // Sync local state cleanly whenever the lesson slug changes
+  useEffect(() => {
+    if (!lesson) return;
+    setStepIndex(Math.min(lesson.blocks.length - 1, learner.lastVisitedBlockIndex[lesson.slug] ?? 0));
+    setPredictionChoice(null);
+    setPredictionSubmitted(false);
+    setReflectionText(learner.reflections[lesson.slug] ?? '');
+    setReflectionSaved(false);
+  }, [slug]);
+
   if (!lesson) {
     return (
       <NotFoundState
@@ -50,19 +70,21 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
         descriptionAr={`لا يوجد درس بالمعرّف "${slug}" في المحتوى المتاح حالياً. يمكنك البدء بدرس AIB-100 أو استعراض خريطة المنهج.`}
         descriptionEn={`No lesson matching "${slug}" exists in the current curriculum content.`}
         primaryCtaPath="/lesson/aib-100-linux-files-terminal"
-        primaryCtaAr="افتح درس AIB-100 المتكامل"
-        primaryCtaEn="Open AIB-100 Lesson"
+        primaryCtaAr="افتح درس AIB-100 الأول"
+        primaryCtaEn="Open AIB-100 Lesson 1"
       />
     );
   }
 
   const completedIds = learner.completedBlockIds[lesson.slug] ?? [];
-
   const currentBlock: LessonBlock = lesson.blocks[stepIndex];
   const progressPct = Math.round((completedIds.length / lesson.blocks.length) * 100);
 
   const goToStep = (idx: number) => {
-    markBlockCompleted(lesson.slug, currentBlock.id);
+    // Only reading/passive blocks mark complete on advance; interactive blocks require genuine evidence.
+    if (!INTERACTIVE_BLOCK_TYPES.has(currentBlock.type)) {
+      markBlockCompleted(lesson.slug, currentBlock.id);
+    }
     setStepIndex(idx);
     setLastLessonBlock(lesson.slug, idx);
     setPredictionChoice(null);
@@ -81,6 +103,9 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
 
   const PrevIcon = lang === 'ar' ? ChevronRight : ChevronLeft;
   const NextIcon = lang === 'ar' ? ChevronLeft : ChevronRight;
+  const linkedExercise = currentBlock.terminalConfig?.exerciseId
+    ? TERMINAL_EXERCISES[currentBlock.terminalConfig.exerciseId]
+    : undefined;
 
   return (
     <main className="mx-auto max-w-[1160px] space-y-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -114,7 +139,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                 style={{ backgroundColor: 'var(--color-warning-bg)', color: 'var(--color-warning)' }}
               >
                 <AlertTriangle className="h-3 w-3" />
-                {lang === 'ar' ? 'مسودة' : 'Draft'}
+                {lang === 'ar' ? 'مسودة — بانتظار PDF' : 'Draft — pending PDF'}
               </span>
             )}
           </div>
@@ -132,6 +157,9 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
         <h1 className="mt-3 text-xl font-bold sm:text-2xl" style={{ color: 'var(--color-text-primary)' }}>
           {lesson.title[lang]}
         </h1>
+        <p className="mt-1 text-xs sm:text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+          {lesson.subtitle[lang]}
+        </p>
 
         <div className="mt-3 h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--color-surface-3)' }}>
           <div className="brand-gradient-bg h-full rounded-full" style={{ width: `${progressPct}%` }} />
@@ -141,7 +169,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
       {/* Desktop Two-Column Split: Steps Sidebar + Active Lesson Block */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Step Outline */}
-        <aside className="lg:col-span-4">
+        <aside className="min-w-0 lg:col-span-4">
           <div
             className="rounded-2xl border p-4"
             style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
@@ -159,7 +187,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                     type="button"
                     onClick={() => goToStep(idx)}
                     aria-current={active ? 'step' : undefined}
-                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-start text-xs font-medium transition-colors sm:text-sm"
+                    className="flex min-h-[44px] min-w-0 w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-start text-xs font-medium transition-colors sm:text-sm"
                     style={{
                       backgroundColor: active ? 'var(--color-surface-3)' : 'transparent',
                       borderColor: active ? 'var(--color-cyan)' : 'transparent',
@@ -181,9 +209,9 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
         </aside>
 
         {/* Active Block Workspace */}
-        <section className="space-y-5 lg:col-span-8">
+        <section className="min-w-0 space-y-5 lg:col-span-8">
           <article
-            className="rounded-2xl border p-5 sm:p-7"
+            className="min-w-0 rounded-2xl border p-4 sm:p-7"
             style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
@@ -193,11 +221,17 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
               >
                 {currentBlock.type}
               </span>
-              {completedIds.includes(currentBlock.id) && (
+              {completedIds.includes(currentBlock.id) ? (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--color-success)' }}>
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  {lang === 'ar' ? 'مكتمل' : 'Completed'}
+                  {lang === 'ar' ? 'مكتمل بدليل' : 'Completed'}
                 </span>
+              ) : (
+                INTERACTIVE_BLOCK_TYPES.has(currentBlock.type) && (
+                  <span className="text-xs" style={{ color: 'var(--color-warning)' }}>
+                    {lang === 'ar' ? 'يتطلب إكمال التفاعل لتسجيل التقدم' : 'Complete interaction to record evidence'}
+                  </span>
+                )
               )}
             </div>
 
@@ -263,7 +297,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
               </div>
             )}
 
-            {/* Callout */}
+            {/* Callout (renders block body faithfully) */}
             {currentBlock.type === 'callout' && (
               <div
                 className="mt-4 flex items-start gap-3 rounded-xl border p-4"
@@ -278,10 +312,42 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                   <Info className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--color-info)' }} />
                 )}
                 <span className="text-sm" style={{ color: 'var(--color-text-primary)' }}>
-                  {lang === 'ar'
-                    ? 'تحقق دائماً من .gitignore قبل رفع التعديلات إلى GitHub.'
-                    : 'Always verify .gitignore before pushing repository changes.'}
+                  {currentBlock.body
+                    ? currentBlock.body[lang]
+                    : lang === 'ar'
+                      ? 'تحقق دائماً من الإعدادات قبل التنفيذ.'
+                      : 'Always verify configuration before execution.'}
                 </span>
+              </div>
+            )}
+
+            {/* Misconceptions */}
+            {currentBlock.type === 'misconceptions' && currentBlock.misconceptions && (
+              <div className="mt-4 space-y-3">
+                {currentBlock.misconceptions.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border p-4"
+                    style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+                  >
+                    <div className="flex items-start gap-2 text-xs font-semibold sm:text-sm" style={{ color: 'var(--color-error)' }}>
+                      <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>
+                        {lang === 'ar' ? 'الخطأ الشائع: ' : 'Common Mistake: '}
+                        {item.mistake[lang]}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-start gap-2 text-xs sm:text-sm" style={{ color: 'var(--color-success)' }}>
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span style={{ color: 'var(--color-text-primary)' }}>
+                        <strong style={{ color: 'var(--color-success)' }}>
+                          {lang === 'ar' ? 'الصحيح هندسياً: ' : 'Correction: '}
+                        </strong>
+                        {item.correction[lang]}
+                      </span>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -298,25 +364,27 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                   {currentBlock.predictionConfig.snippet}
                 </pre>
 
-                <div className="space-y-2">
+                <div className="space-y-2" role="radiogroup" aria-label={currentBlock.predictionConfig.prompt[lang]}>
                   {currentBlock.predictionConfig.options.map((opt, idx) => {
                     const selected = predictionChoice === idx;
                     return (
                       <button
                         key={idx}
                         type="button"
+                        role="radio"
+                        aria-checked={selected}
                         onClick={() => {
                           setPredictionChoice(idx);
                           setPredictionSubmitted(false);
                         }}
-                        className="ltr-isolate flex min-h-[44px] w-full items-center rounded-xl border px-4 py-2.5 text-left font-mono text-xs sm:text-sm"
+                        className="flex min-h-[44px] w-full items-center rounded-xl border px-4 py-2.5 text-start font-mono text-xs sm:text-sm"
                         style={{
                           backgroundColor: selected ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
                           borderColor: selected ? 'var(--color-cyan)' : 'var(--color-border)',
                           color: 'var(--color-text-primary)',
                         }}
                       >
-                        {opt[lang]}
+                        <span className="ltr-isolate">{opt[lang]}</span>
                       </button>
                     );
                   })}
@@ -375,13 +443,21 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
               <div className="mt-5">
                 <SimulatedTerminal
                   lang={lang}
+                  exercise={linkedExercise}
                   goal={currentBlock.terminalConfig.goal}
                   requiredFiles={currentBlock.terminalConfig.requiredFiles}
                   hints={currentBlock.terminalConfig.hints}
+                  alreadyCompleted={
+                    linkedExercise
+                      ? learner.completedExercises.includes(linkedExercise.id)
+                      : completedIds.includes(currentBlock.id)
+                  }
                   compact
                   onGoalComplete={() => {
                     markBlockCompleted(lesson.slug, currentBlock.id);
-                    markLabCompleted('linux-aib100');
+                    if (linkedExercise) {
+                      markExerciseCompleted(linkedExercise.id);
+                    }
                   }}
                 />
               </div>
@@ -394,7 +470,9 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                   question={QUIZ_QUESTIONS[currentBlock.quizQuestionId]}
                   lang={lang}
                   onAnswered={(c) => {
-                    if (c === 'correct') markBlockCompleted(lesson.slug, currentBlock.id);
+                    if (c === 'correct' || QUIZ_QUESTIONS[currentBlock.quizQuestionId!].type === 'short_answer') {
+                      markBlockCompleted(lesson.slug, currentBlock.id);
+                    }
                   }}
                 />
               </div>
@@ -410,7 +488,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                     setReflectionText(e.target.value);
                     setReflectionSaved(false);
                   }}
-                  placeholder={lang === 'ar' ? 'اكتب خلاصتك الهندسية هنا...' : 'Write your engineering reflection here...'}
+                  placeholder={lang === 'ar' ? 'اكتب خلاصتك الهندسية هنا (4 أحرف على الأقل)...' : 'Write your engineering reflection here (min 4 chars)...'}
                   className="w-full rounded-xl border p-3.5 text-sm outline-none"
                   style={{
                     backgroundColor: 'var(--color-surface-2)',
@@ -441,6 +519,31 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
               </div>
             )}
 
+            {/* Project Link */}
+            {currentBlock.type === 'project_link' && currentBlock.projectLinkConfig && (
+              <div
+                className="mt-4 space-y-3 rounded-xl border p-4"
+                style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+              >
+                <div className="flex items-start gap-2.5 text-sm" style={{ color: 'var(--color-text-primary)' }}>
+                  <FolderKanban className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--color-violet)' }} />
+                  <p>{currentBlock.projectLinkConfig.rationale[lang]}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markBlockCompleted(lesson.slug, currentBlock.id);
+                    navigate(`/projects/${currentBlock.projectLinkConfig!.projectSlug}`);
+                  }}
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-full border px-5 text-xs font-semibold sm:text-sm"
+                  style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
+                >
+                  <FolderKanban className="h-4 w-4" />
+                  <span>{lang === 'ar' ? 'عرض محطة المشروع المرتبطة' : 'Open Linked Project Milestone'}</span>
+                </button>
+              </div>
+            )}
+
             {/* Source */}
             {currentBlock.type === 'source' && (
               <div
@@ -449,6 +552,19 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
               >
                 <p style={{ color: 'var(--color-text-secondary)' }}>{lesson.sourceRef[lang]}</p>
                 <div className="mt-4 flex flex-wrap gap-3">
+                  {lesson.nextLessonSlug && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        markBlockCompleted(lesson.slug, currentBlock.id);
+                        navigate(`/lesson/${lesson.nextLessonSlug}`);
+                      }}
+                      className="brand-gradient-bg inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-xs font-bold text-[#07111D] sm:text-sm"
+                    >
+                      <BookOpen className="h-4 w-4" />
+                      <span>{lang === 'ar' ? 'الانتقال إلى الدرس التالي' : 'Continue to Next Lesson'}</span>
+                    </button>
+                  )}
                   {lesson.nextLabSlug && (
                     <button
                       type="button"
@@ -456,7 +572,8 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                         markBlockCompleted(lesson.slug, currentBlock.id);
                         navigate(`/lab/${lesson.nextLabSlug}`);
                       }}
-                      className="brand-gradient-bg inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-xs font-bold text-[#07111D] sm:text-sm"
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-5 text-xs font-semibold sm:text-sm"
+                      style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
                     >
                       <Terminal className="h-4 w-4" />
                       <span>{lang === 'ar' ? 'الانتقال إلى المختبر الكامل' : 'Open Full Lab'}</span>
@@ -468,8 +585,8 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                     className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-5 text-xs font-semibold sm:text-sm"
                     style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
                   >
-                    <BookOpen className="h-4 w-4" />
-                    <span>{lang === 'ar' ? 'تطبيق في المشروع' : 'Apply in Project'}</span>
+                    <FolderKanban className="h-4 w-4" />
+                    <span>{lang === 'ar' ? 'مشروع AIB-100' : 'AIB-100 Project'}</span>
                   </button>
                 </div>
               </div>
@@ -501,17 +618,33 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
                   <span>{lang === 'ar' ? 'التالي' : 'Next Step'}</span>
                   <NextIcon className="h-4 w-4" />
                 </button>
+              ) : lesson.nextLessonSlug ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!INTERACTIVE_BLOCK_TYPES.has(currentBlock.type)) {
+                      markBlockCompleted(lesson.slug, currentBlock.id);
+                    }
+                    navigate(`/lesson/${lesson.nextLessonSlug}`);
+                  }}
+                  className="brand-gradient-bg inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-6 text-sm font-bold text-[#07111D]"
+                >
+                  <span>{lang === 'ar' ? 'الدرس التالي' : 'Next Lesson'}</span>
+                  <NextIcon className="h-4 w-4" />
+                </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => {
-                    markBlockCompleted(lesson.slug, currentBlock.id);
-                    navigate('/dashboard');
+                    if (!INTERACTIVE_BLOCK_TYPES.has(currentBlock.type)) {
+                      markBlockCompleted(lesson.slug, currentBlock.id);
+                    }
+                    navigate('/projects/linux-ai-service-scaffold');
                   }}
                   className="brand-gradient-bg inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-6 text-sm font-bold text-[#07111D]"
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>{lang === 'ar' ? 'إنهاء الدرس والعودة للوحة' : 'Finish Lesson & Return'}</span>
+                  <span>{lang === 'ar' ? 'الانتقال لمشروع AIB-100' : 'Proceed to AIB-100 Project'}</span>
                 </button>
               )}
             </div>

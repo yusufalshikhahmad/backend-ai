@@ -7,6 +7,7 @@ import {
   clearLearnerState,
   computeNextAttempt,
 } from '../state/learnerStore';
+import { AIB100_LAB_EXERCISES_ORDER } from '../data/terminalExercises';
 
 interface AcademyContextValue {
   lang: Language;
@@ -29,6 +30,7 @@ interface AcademyContextValue {
     assessmentMode?: 'objective' | 'self_rubric'
   ) => AttemptRecord;
   markLabCompleted: (labSlug: string) => void;
+  markExerciseCompleted: (exerciseId: string) => void;
   saveReflection: (lessonSlug: string, text: string) => void;
   updateProjectProgress: (projectSlug: string, updater: (prev: ProjectProgress) => ProjectProgress) => void;
   loadDemoReviewItems: () => void;
@@ -215,6 +217,24 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   }, [updateLearner]);
 
+  const markExerciseCompleted = useCallback((exerciseId: string) => {
+    updateLearner((prev) => {
+      const nextExercises = prev.completedExercises.includes(exerciseId)
+        ? prev.completedExercises
+        : [...prev.completedExercises, exerciseId];
+      const allAib100Done = AIB100_LAB_EXERCISES_ORDER.every((id) => nextExercises.includes(id));
+      const nextLabs =
+        allAib100Done && !prev.completedLabs.includes('linux-aib100')
+          ? [...prev.completedLabs, 'linux-aib100']
+          : prev.completedLabs;
+      return {
+        ...prev,
+        completedExercises: nextExercises,
+        completedLabs: nextLabs,
+      };
+    });
+  }, [updateLearner]);
+
   const saveReflection = useCallback((lessonSlug: string, text: string) => {
     updateLearner((prev) => ({
       ...prev,
@@ -314,6 +334,7 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setLastLessonBlock,
         recordAttempt,
         markLabCompleted,
+        markExerciseCompleted,
         saveReflection,
         updateProjectProgress,
         loadDemoReviewItems,

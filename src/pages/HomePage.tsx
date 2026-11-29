@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { LESSONS, PROJECTS } from '../data/lessonsAndProjects';
+import { evaluateProjectReadiness, getAib100ProgressSummary } from '../engine/projectEvidence';
 
 type PromptMode = 'curriculum' | 'lab' | 'project';
 
@@ -41,12 +42,24 @@ export const HomePage: React.FC = () => {
     if (!q) {
       if (mode === 'lab') navigate('/lab/linux-aib100');
       else if (mode === 'project') navigate('/projects/linux-ai-service-scaffold');
-      else navigate('/lesson/aib-100-linux-files-terminal');
+      else navigate(`/lesson/${aibSummary.activeLessonSlug}`);
       return;
     }
 
+    if (q.includes('.env') || q.includes('env') || q.includes('secret') || q.includes('متغيرات') || q.includes('البيئة')) {
+      navigate(mode === 'lab' ? '/lab/linux-aib100?ex=ex-aib100-env-config' : '/lesson/aib-100-files-env-secrets');
+      return;
+    }
+    if (q.includes('chmod') || q.includes('perm') || q.includes('grep') || q.includes('pipe') || q.includes('صلاحيات') || q.includes('سجلات')) {
+      navigate(mode === 'lab' ? '/lab/linux-aib100?ex=ex-aib100-logs-perms' : '/lesson/aib-100-permissions-pipes-logs');
+      return;
+    }
+    if (q.includes('process') || q.includes('debug') || q.includes('troubleshoot') || q.includes('ps ') || q.includes('عمليات') || q.includes('تشخيص')) {
+      navigate(mode === 'lab' ? '/lab/linux-aib100?ex=ex-aib100-debug-crash' : '/lesson/aib-100-processes-troubleshooting');
+      return;
+    }
     if (q.includes('linux') || q.includes('terminal') || q.includes('لينكس') || q.includes('طرفية') || q.includes('ملفات') || q.includes('aib-100')) {
-      navigate(mode === 'lab' ? '/lab/linux-aib100' : '/lesson/aib-100-linux-files-terminal');
+      navigate(mode === 'lab' ? '/lab/linux-aib100' : `/lesson/${aibSummary.activeLessonSlug}`);
       return;
     }
     if (q.includes('rag') || q.includes('استرجاع') || q.includes('تقطيع') || q.includes('aib-302')) {
@@ -81,11 +94,11 @@ export const HomePage: React.FC = () => {
     );
   };
 
-  const aib100Lesson = LESSONS['aib-100-linux-files-terminal'];
-  const aib100Completed = learner.completedBlockIds['aib-100-linux-files-terminal']?.length ?? 0;
-  const aib100Total = aib100Lesson.blocks.length;
+  const aibSummary = getAib100ProgressSummary(learner, LESSONS);
+  const aib100Lesson = LESSONS[aibSummary.activeLessonSlug] ?? LESSONS['aib-100-linux-files-terminal'];
   const dueReviews = Object.values(learner.attempts).filter((a) => a.nextReviewAt <= Date.now()).length;
   const primaryProject = PROJECTS[0];
+  const primaryProjectReadiness = evaluateProjectReadiness(primaryProject, learner, LESSONS);
 
   return (
     <div className="academy-grid-bg">
@@ -236,15 +249,15 @@ export const HomePage: React.FC = () => {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {/* Continue Learning */}
           <div
-            className="rounded-2xl border p-5 md:col-span-2"
+            className="min-w-0 rounded-2xl border p-5 md:col-span-2"
             style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="ltr-isolate font-mono text-xs font-semibold" style={{ color: 'var(--color-accent-text)' }}>
-                AIB-100 • {lang === 'ar' ? 'متابعة التعلم' : 'Continue Learning'}
+                AIB-100 • {lang === 'ar' ? `متابعة التعلم (${aibSummary.completedLessons}/${aibSummary.totalLessons} دروس)` : `Continue Learning (${aibSummary.completedLessons}/${aibSummary.totalLessons} lessons)`}
               </span>
               <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {aib100Completed}/{aib100Total} {lang === 'ar' ? 'خطوات' : 'steps'}
+                {aibSummary.completedBlocks}/{aibSummary.totalBlocks} {lang === 'ar' ? 'خطوات' : 'steps'} ({aibSummary.pct}%)
               </span>
             </div>
             <h2 className="mt-2 text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>
@@ -256,7 +269,7 @@ export const HomePage: React.FC = () => {
             <div className="mt-4 h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--color-surface-3)' }}>
               <div
                 className="brand-gradient-bg h-full rounded-full"
-                style={{ width: `${Math.round((aib100Completed / aib100Total) * 100)}%` }}
+                style={{ width: `${aibSummary.pct}%` }}
               />
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -267,7 +280,7 @@ export const HomePage: React.FC = () => {
                 style={{ backgroundColor: 'var(--color-action-primary)', color: 'var(--color-action-primary-fg)' }}
               >
                 <BookOpen className="h-4 w-4" />
-                <span>{aib100Completed > 0 ? (lang === 'ar' ? 'متابعة الدرس' : 'Resume Lesson') : (lang === 'ar' ? 'ابدأ الدرس' : 'Start Lesson')}</span>
+                <span>{aibSummary.completedBlocks > 0 ? (lang === 'ar' ? 'متابعة الدرس' : 'Resume Lesson') : (lang === 'ar' ? 'ابدأ الدرس' : 'Start Lesson')}</span>
               </button>
               <button
                 type="button"
@@ -280,14 +293,18 @@ export const HomePage: React.FC = () => {
                 }}
               >
                 <Terminal className="h-4 w-4" />
-                <span>{lang === 'ar' ? 'افتح المختبر' : 'Open Lab'}</span>
+                <span>
+                  {lang === 'ar'
+                    ? `المختبر (${aibSummary.completedExercises}/${aibSummary.totalExercises})`
+                    : `Lab (${aibSummary.completedExercises}/${aibSummary.totalExercises})`}
+                </span>
               </button>
             </div>
           </div>
 
           {/* Review Due */}
           <div
-            className="flex flex-col justify-between rounded-2xl border p-5"
+            className="flex min-w-0 flex-col justify-between rounded-2xl border p-5"
             style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
           >
             <div>
@@ -323,7 +340,7 @@ export const HomePage: React.FC = () => {
 
           {/* Current Project */}
           <div
-            className="flex flex-col justify-between rounded-2xl border p-5"
+            className="flex min-w-0 flex-col justify-between rounded-2xl border p-5"
             style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
           >
             <div>
@@ -335,8 +352,8 @@ export const HomePage: React.FC = () => {
                 {primaryProject.title[lang]}
               </h3>
               <p className="mt-1 text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-                {primaryProject.courseCode} • {primaryProject.milestones.length}{' '}
-                {lang === 'ar' ? 'محطات تسليم' : 'milestones'}
+                {primaryProject.courseCode} • {primaryProjectReadiness.completedMilestonesCount}/{primaryProjectReadiness.totalMilestonesCount}{' '}
+                {lang === 'ar' ? 'محطات مستوفاة' : 'milestones verified'}
               </p>
             </div>
             <button
@@ -388,7 +405,7 @@ export const HomePage: React.FC = () => {
                 key={i}
                 type="button"
                 onClick={() => navigate(card.path)}
-                className="flex items-start gap-4 rounded-2xl border p-5 text-start transition-colors hover:opacity-95"
+                className="flex min-w-0 items-start gap-4 rounded-2xl border p-5 text-start transition-colors hover:opacity-95"
                 style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
               >
                 <span
@@ -397,7 +414,7 @@ export const HomePage: React.FC = () => {
                 >
                   <Icon className="h-5 w-5" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-base font-bold" style={{ color: 'var(--color-text-primary)' }}>
                     {lang === 'ar' ? card.titleAr : card.titleEn}
                   </h3>
@@ -419,8 +436,8 @@ export const HomePage: React.FC = () => {
             <Layers className="h-5 w-5 shrink-0" style={{ color: 'var(--color-cyan)' }} />
             <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
               {lang === 'ar'
-                ? 'خطة اليوم المقترحة: أكمل درس AIB-100 ← جرّب تحدي الطرفية ← وثّق خطوة في مشروعك الأول.'
-                : "Today's plan: Finish AIB-100 Lesson 1 → Pass the Linux Terminal Lab → Log milestone 1 in your project."}
+                ? 'خطة اليوم المقترحة: أكمل دروس AIB-100 الأربعة ← اجتز تمارين الطرفية الأربعة ← استوفِ أدلة مشروعك الأول.'
+                : "Today's plan: Finish all 4 AIB-100 lessons → Pass the 4 Linux lab exercises → Verify project milestones."}
             </p>
           </div>
           <button

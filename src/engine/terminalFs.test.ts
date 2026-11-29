@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import {
   INITIAL_CWD,
   createInitialFs,
+  createInitialEnv,
   resolvePath,
   executeTerminalCommand,
   areRequiredFilesPresent,
+  evaluateExerciseGoal,
 } from './terminalFs';
+import { TERMINAL_EXERCISES } from '../data/terminalExercises';
 
 test('resolvePath handles relative, parent .., and home ~ accurately', () => {
   assert.equal(resolvePath('/home/engineer/ai-backend', 'services/rag-api'), '/home/engineer/ai-backend/services/rag-api');
@@ -50,4 +53,106 @@ test('disallowed commands outside sandbox allowlist are rejected safely', () => 
   const res = executeTerminalCommand(fs, INITIAL_CWD, 'rm -rf /');
   assert.equal(res.isError, true);
   assert.ok(res.output.includes('not in the safe simulator allowlist'));
+});
+
+test('export, env, $VAR expansion, and redirection > / >> work safely in virtual state', () => {
+  const fs = createInitialFs();
+  const env = createInitialEnv();
+
+  const exp = executeTerminalCommand(fs, INITIAL_CWD, 'export MODEL_PORT=8080', env);
+  assert.equal(exp.isError, false);
+  assert.equal(exp.nextEnv.MODEL_PORT, '8080');
+
+  const echoVar = executeTerminalCommand(exp.nextFs, INITIAL_CWD, 'echo $MODEL_PORT', exp.nextEnv);
+  assert.equal(echoVar.output, '8080');
+
+  const writeEnv = executeTerminalCommand(exp.nextFs, INITIAL_CWD, 'echo "MODEL_PORT=8080" > .env', exp.nextEnv);
+  assert.equal(writeEnv.isError, false);
+
+  const appendEnv = executeTerminalCommand(writeEnv.nextFs, INITIAL_CWD, 'echo "APP_ENV=staging" >> .env', writeEnv.nextEnv);
+  assert.equal(appendEnv.isError, false);
+
+  const readEnv = executeTerminalCommand(appendEnv.nextFs, INITIAL_CWD, 'cat .env', appendEnv.nextEnv);
+  assert.equal(readEnv.output, 'MODEL_PORT=8080\nAPP_ENV=staging');
+});
+
+test('chmod enforces mode 000 permission denial and supports 600/+x updates', () => {
+  const fs = createInitialFs([
+    { path: '/home/engineer/ai-backend/.env', mode: '000', content: 'SECRET=1' },
+  ]);
+  const denied = executeTerminalCommand(fs, INITIAL_CWD, 'cat .env');
+  assert.equal(denied.isError, true);
+  assert.ok(denied.output.includes('Permission denied'));
+
+  const fixed = executeTerminalCommand(fs, INITIAL_CWD, 'chmod 600 .env');
+  assert.equal(fixed.isError, false);
+
+  const allowed = executeTerminalCommand(fixed.nextFs, INITIAL_CWD, 'cat .env');
+  assert.equal(allowed.isError, false);
+  assert.equal(allowed.output, 'SECRET=1');
+
+  const execRes = executeTerminalCommand(fixed.nextFs, INITIAL_CWD, 'chmod +x scripts/start.sh');
+  assert.equal(execRes.isError, false);
+  assert.ok(execRes.output.includes('(755)'));
+});
+
+test('pipes, grep, head, tail, wc, and ps execute deterministically', () => {
+  const fs = createInitialFs();
+  const piped = executeTerminalCommand(fs, INITIAL_CWD, 'cat logs/api.log | grep ERROR | wc -l');
+  assert.equal(piped.isError, false);
+  assert.equal(piped.output.trim(), '2');
+
+  const tailRes = executeTerminalCommand(fs, INITIAL_CWD, 'tail -n 2 logs/api.log');
+  assert.equal(tailRes.isError, false);
+  assert.equal(tailRes.output.split('\n').length, 2);
+
+  const psRes = executeTerminalCommand(fs, INITIAL_CWD, 'ps');
+  assert.equal(psRes.isError, false);
+  assert.ok(psRes.output.includes('uvicorn'));
+});
+
+test('all 4 AIB-100 lab exercises pass evaluateExerciseGoal only after exact steps', () => {
+  const runSequence = (exId: string, cmds: string[]) => {
+    const ex = TERMINAL_EXERCISES[exId];
+    let fs = createInitialFs(ex.initialFiles);
+    let cwd = ex.initialCwd;
+    let env = createInitialEnv(ex.initialEnv);
+    const history: string[] = [];
+
+    assert.equal(evaluateExerciseGoal({ fs, cwd, env, commandHistory: history }, ex.validationRules), false);
+
+    for (const cmd of cmds) {
+      const res = executeTerminalCommand(fs, cwd, cmd, env);
+      assert.equal(res.isError, false, `Command failed in ${exId}: ${cmd} -> ${res.output}`);
+      fs = res.nextFs;
+      cwd = res.nextCwd;
+      env = res.nextEnv;
+      history.push(cmd);
+    }
+
+    assert.equal(evaluateExerciseGoal({ fs, cwd, env, commandHistory: history }, ex.validationRules), true);
+  };
+
+  runSequence('ex-aib100-nav-tree', [
+    'ls -la',
+    'mkdir -p services/agent-worker',
+    'touch services/agent-worker/README.md',
+  ]);
+
+  runSequence('ex-aib100-env-config', [
+    'echo "MODEL_PORT=8080" > .env',
+    'export MODEL_PORT=8080',
+  ]);
+
+  runSequence('ex-aib100-logs-perms', [
+    'cat logs/api.log | grep ERROR',
+    'chmod 600 .env',
+    'chmod +x scripts/start.sh',
+  ]);
+
+  runSequence('ex-aib100-debug-crash', [
+    'ps',
+    'chmod 600 .env',
+    'export MODEL_API_KEY=local-dev-key',
+  ]);
 });

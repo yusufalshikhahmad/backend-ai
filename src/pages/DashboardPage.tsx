@@ -2,27 +2,38 @@ import React from 'react';
 import { BookOpen, Terminal, RotateCcw, FolderKanban, Compass, CheckCircle2 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { COURSES, SEMESTER_META } from '../data/curriculum';
-import { LESSONS, PROJECTS } from '../data/lessonsAndProjects';
+import { LESSONS, PROJECTS, QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
 import { getCourseStatus } from '../state/learnerStore';
 import { getDueReviewAttempts } from '../engine/quizGrader';
 import { StatusBadge } from '../components/StatusBadge';
+import {
+  AIB100_LESSON_SLUGS_ORDER,
+  evaluateProjectReadiness,
+  getAib100ProgressSummary,
+  isLessonCompleted,
+} from '../engine/projectEvidence';
 
 export const DashboardPage: React.FC = () => {
   const { lang, navigate, learner } = useAcademy();
-  const lesson = LESSONS['aib-100-linux-files-terminal'];
-  const completedCount = learner.completedBlockIds[lesson.slug]?.length ?? 0;
-  const totalBlocks = lesson.blocks.length;
-  const pct = Math.round((completedCount / totalBlocks) * 100);
+  const aibSummary = getAib100ProgressSummary(learner, LESSONS);
+  const activeLesson = LESSONS[aibSummary.activeLessonSlug] ?? LESSONS['aib-100-linux-files-terminal'];
+
+  const aibObjectiveQuestions = Object.values(QUIZ_QUESTIONS).filter(
+    (q) => q.courseCode === 'AIB-100' && q.type !== 'short_answer'
+  );
+  const passedAibObjective = aibObjectiveQuestions.filter((q) => {
+    const a = learner.attempts[q.id];
+    return a && !a.isDemo && a.correctness === 'correct';
+  }).length;
 
   const attemptList = Object.values(learner.attempts);
   const dueList = getDueReviewAttempts(learner.attempts);
   const project = PROJECTS[0];
-  const projectProgress = learner.projects[project.slug];
-  const completedDeliverables = projectProgress?.completedDeliverables.length ?? 0;
+  const projectReadiness = evaluateProjectReadiness(project, learner, LESSONS);
 
   return (
     <main className="mx-auto max-w-[1200px] space-y-6 px-4 py-8 sm:px-6">
-      {/* Greeting & Today's Goal (no invented user name or fake KPIs) */}
+      {/* Greeting & Today's Goal */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--color-accent-text)' }}>
@@ -57,43 +68,87 @@ export const DashboardPage: React.FC = () => {
       <div className="grid gap-5 lg:grid-cols-3">
         <section
           aria-label={lang === 'ar' ? 'متابعة المقرر الحالي' : 'Continue active course'}
-          className="rounded-2xl border p-6 lg:col-span-2"
+          className="min-w-0 rounded-2xl border p-4 sm:p-6 lg:col-span-2"
           style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="ltr-isolate rounded-lg px-2.5 py-1 font-mono text-xs font-bold" style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-cyan)' }}>
-              AIB-100 • {lang === 'ar' ? 'الفصل الأول' : 'Semester 1'}
+              AIB-100 • {lang === 'ar' ? 'الفصل الأول (٤ دروس)' : 'Semester 1 (4 Lessons)'}
             </span>
             <StatusBadge status={getCourseStatus(COURSES[0], learner)} lang={lang} />
           </div>
 
           <h2 className="mt-4 text-xl font-bold sm:text-2xl" style={{ color: 'var(--color-text-primary)' }}>
-            {lesson.title[lang]}
+            {activeLesson.title[lang]}
           </h2>
           <p className="mt-2 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-            {lesson.subtitle[lang]}
+            {activeLesson.subtitle[lang]}
           </p>
 
+          {/* Aggregate AIB-100 Progress Bar */}
           <div className="mt-5">
-            <div className="mb-1.5 flex items-center justify-between text-xs" style={{ color: 'var(--color-text-muted)' }}>
-              <span>{lang === 'ar' ? 'تقدم خطوات الدرس' : 'Lesson block completion'}</span>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+              <span>
+                {lang === 'ar'
+                  ? `التقدّم الإجمالي في AIB-100 (${aibSummary.completedLessons}/${aibSummary.totalLessons} دروس مكتملة)`
+                  : `Overall AIB-100 Progress (${aibSummary.completedLessons}/${aibSummary.totalLessons} lessons done)`}
+              </span>
               <span className="ltr-isolate font-mono">
-                {completedCount} / {totalBlocks} ({pct}%)
+                {aibSummary.completedBlocks} / {aibSummary.totalBlocks} {lang === 'ar' ? 'خطوات' : 'blocks'} ({aibSummary.pct}%)
               </span>
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--color-surface-3)' }}>
-              <div className="brand-gradient-bg h-full rounded-full" style={{ width: `${pct}%` }} />
+              <div className="brand-gradient-bg h-full rounded-full" style={{ width: `${aibSummary.pct}%` }} />
             </div>
+          </div>
+
+          {/* Per-Lesson Quick Switcher Pills */}
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            {AIB100_LESSON_SLUGS_ORDER.map((lSlug, idx) => {
+              const l = LESSONS[lSlug];
+              if (!l) return null;
+              const done = isLessonCompleted(l, learner);
+              const isActive = lSlug === activeLesson.slug;
+              return (
+                <button
+                  key={lSlug}
+                  type="button"
+                  onClick={() => navigate(`/lesson/${lSlug}`)}
+                  className="flex min-w-0 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-start text-xs transition-colors hover:opacity-95"
+                  style={{
+                    backgroundColor: isActive ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
+                    borderColor: done ? 'var(--color-success)' : isActive ? 'var(--color-cyan)' : 'var(--color-border)',
+                    color: 'var(--color-text-primary)',
+                  }}
+                >
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {idx + 1}. {l.title[lang]}
+                  </span>
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0"
+                    style={{ color: done ? 'var(--color-success)' : 'var(--color-text-muted)' }}
+                  />
+                </button>
+              );
+            })}
           </div>
 
           <div className="mt-6 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => navigate(`/lesson/${lesson.slug}`)}
+              onClick={() => navigate(`/lesson/${activeLesson.slug}`)}
               className="brand-gradient-bg inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 text-sm font-bold text-[#07111D]"
             >
               <BookOpen className="h-4 w-4" />
-              <span>{completedCount > 0 ? (lang === 'ar' ? 'أكمل الدرس الآن' : 'Continue Lesson') : (lang === 'ar' ? 'ابدأ الدرس الأول' : 'Start First Lesson')}</span>
+              <span>
+                {aibSummary.completedBlocks > 0
+                  ? lang === 'ar'
+                    ? 'متابعة الدرس النشط'
+                    : 'Continue Active Lesson'
+                  : lang === 'ar'
+                    ? 'ابدأ الدرس الأول'
+                    : 'Start First Lesson'}
+              </span>
             </button>
             <button
               type="button"
@@ -106,29 +161,65 @@ export const DashboardPage: React.FC = () => {
               }}
             >
               <Terminal className="h-4 w-4" />
-              <span>{lang === 'ar' ? 'تشغيل مختبر Linux' : 'Launch Linux Lab'}</span>
+              <span>
+                {lang === 'ar'
+                  ? `مختبر Linux (${aibSummary.completedExercises}/${aibSummary.totalExercises})`
+                  : `Linux Lab (${aibSummary.completedExercises}/${aibSummary.totalExercises})`}
+              </span>
             </button>
           </div>
         </section>
 
         {/* Right column: Today's sequence + Review + Project */}
-        <div className="space-y-4">
-          <div className="rounded-2xl border p-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
+        <div className="min-w-0 space-y-4">
+          <div className="rounded-2xl border p-4 sm:p-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
             <h3 className="text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
-              {lang === 'ar' ? 'خطة اليوم الموصى بها' : "Today's Learning Plan"}
+              {lang === 'ar' ? 'مسار إتقان AIB-100' : 'AIB-100 Completion Path'}
             </h3>
             <ul className="mt-3 space-y-2 text-xs sm:text-sm" style={{ color: 'var(--color-text-secondary)' }}>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: completedCount >= 5 ? 'var(--color-success)' : 'var(--color-text-muted)' }} />
-                <span>{lang === 'ar' ? '1. قراءة وتطبيق درس AIB-100 (18 د)' : '1. Complete AIB-100 lesson (18m)'}</span>
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: aibSummary.completedLessons === aibSummary.totalLessons ? 'var(--color-success)' : 'var(--color-text-muted)' }}
+                />
+                <span>
+                  {lang === 'ar'
+                    ? `1. إتمام الدروس التفاعلية (${aibSummary.completedLessons}/${aibSummary.totalLessons})`
+                    : `1. Finish interactive lessons (${aibSummary.completedLessons}/${aibSummary.totalLessons})`}
+                </span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: learner.completedLabs.includes('linux-aib100') ? 'var(--color-success)' : 'var(--color-text-muted)' }} />
-                <span>{lang === 'ar' ? '2. اجتياز تحدي محاكي الطرفية' : '2. Pass Linux simulator challenge'}</span>
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: aibSummary.completedExercises === aibSummary.totalExercises ? 'var(--color-success)' : 'var(--color-text-muted)' }}
+                />
+                <span>
+                  {lang === 'ar'
+                    ? `2. اجتياز تمارين الطرفية (${aibSummary.completedExercises}/${aibSummary.totalExercises})`
+                    : `2. Pass Linux lab exercises (${aibSummary.completedExercises}/${aibSummary.totalExercises})`}
+                </span>
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: attemptList.length > 0 ? 'var(--color-success)' : 'var(--color-text-muted)' }} />
-                <span>{lang === 'ar' ? '3. حل نقطة التحقق والمراجعة' : '3. Complete checkpoint & review'}</span>
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: passedAibObjective === aibObjectiveQuestions.length ? 'var(--color-success)' : 'var(--color-text-muted)' }}
+                />
+                <span>
+                  {lang === 'ar'
+                    ? `3. اجتياز الاختبارات الموضوعية (${passedAibObjective}/${aibObjectiveQuestions.length})`
+                    : `3. Pass objective checkpoints (${passedAibObjective}/${aibObjectiveQuestions.length})`}
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: projectReadiness.status === 'evidence_ready' ? 'var(--color-success)' : 'var(--color-text-muted)' }}
+                />
+                <span>
+                  {lang === 'ar'
+                    ? `4. استيفاء أدلة المشروع (${projectReadiness.completedMilestonesCount}/${projectReadiness.totalMilestonesCount})`
+                    : `4. Verify project evidence (${projectReadiness.completedMilestonesCount}/${projectReadiness.totalMilestonesCount})`}
+                </span>
               </li>
             </ul>
           </div>
@@ -169,7 +260,8 @@ export const DashboardPage: React.FC = () => {
                 <span>{lang === 'ar' ? 'المشروع الحالي' : 'Current Project'}</span>
               </div>
               <span className="ltr-isolate font-mono text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {completedDeliverables} {lang === 'ar' ? 'تسليمات' : 'done'}
+                {projectReadiness.completedMilestonesCount}/{projectReadiness.totalMilestonesCount}{' '}
+                {lang === 'ar' ? 'محطات' : 'milestones'}
               </span>
             </div>
             <p className="mt-2 text-xs font-medium" style={{ color: 'var(--color-text-secondary)' }}>
@@ -200,7 +292,7 @@ export const DashboardPage: React.FC = () => {
                 key={sem}
                 type="button"
                 onClick={() => navigate('/learn')}
-                className="rounded-xl border p-4 text-start transition-colors hover:opacity-95"
+                className="min-w-0 rounded-xl border p-4 text-start transition-colors hover:opacity-95"
                 style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
               >
                 <span className="text-xs font-semibold" style={{ color: 'var(--color-accent-text)' }}>

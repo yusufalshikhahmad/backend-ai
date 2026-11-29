@@ -42,6 +42,16 @@ test('migrates unversioned v1 state cleanly to schemaVersion 2 and sanitizes inv
   assert.equal(migrated.lastVisitedBlockIndex['aib-100-linux-files-terminal'], 2);
   assert.equal(migrated.lastVisitedBlockIndex['bad'], undefined);
   assert.deepEqual(migrated.completedLabs, ['linux-aib100']);
+  assert.deepEqual(migrated.completedExercises, []);
   assert.equal(migrated.attempts['q-aib100-pwd-vs-ls']?.assessmentMode, 'objective');
   assert.equal(migrated.attempts['broken'], undefined);
+});
+
+test('preserves valid completedExercises during v2 state load and filters non-strings', () => {
+  const raw = JSON.stringify({
+    schemaVersion: 2,
+    completedExercises: ['ex-aib100-nav-tree', 99, 'ex-aib100-env-config'],
+  });
+  const loaded = parseAndMigrateLearnerState(raw);
+  assert.deepEqual(loaded.completedExercises, ['ex-aib100-nav-tree', 'ex-aib100-env-config']);
 });

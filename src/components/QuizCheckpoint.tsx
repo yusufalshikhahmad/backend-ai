@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import {
   CheckCircle2,
   AlertCircle,
@@ -8,10 +8,18 @@ import {
   RotateCcw,
   HelpCircle,
   ClipboardCheck,
+  ExternalLink,
+  Link2,
 } from 'lucide-react';
 import { QuizQuestion, Language } from '../types/academy';
 import { useAcademy } from '../context/AcademyContext';
 import { gradeQuestionAttempt } from '../engine/quizGrader';
+import {
+  canRevealNextHint,
+  getHintTierLabel,
+  getNextHintCount,
+  getRevealedHints,
+} from '../engine/hintEngine';
 
 interface QuizCheckpointProps {
   question: QuizQuestion;
@@ -20,12 +28,14 @@ interface QuizCheckpointProps {
 }
 
 export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, onAnswered }) => {
-  const { recordAttempt } = useAcademy();
+  const { recordAttempt, learner } = useAcademy();
   const [selectedSingle, setSelectedSingle] = useState<number | null>(null);
   const [selectedMulti, setSelectedMulti] = useState<number[]>([]);
   const [orderIndices, setOrderIndices] = useState<number[]>(() =>
     question.options ? question.options.map((_, i) => i).reverse() : []
   );
+  const [matchingAnswers, setMatchingAnswers] = useState<Record<string, string>>({});
+  const [activeLeftId, setActiveLeftId] = useState<string | null>(null);
   const [shortAnswer, setShortAnswer] = useState('');
   const [rubricChecked, setRubricChecked] = useState<number[]>([]);
   const [hintsUsed, setHintsUsed] = useState(0);
@@ -33,6 +43,13 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
   const [attemptCount, setAttemptCount] = useState(0);
   const [dirtySinceSubmit, setDirtySinceSubmit] = useState(true);
   const feedbackRef = useRef<HTMLDivElement>(null);
+
+  // Deterministically rotate right-hand matching options so answers do not sit side-by-side in order
+  const rightChoices = useMemo(() => {
+    const pairs = question.matchingPairs ?? [];
+    if (pairs.length <= 1) return pairs;
+    return [...pairs.slice(1), pairs[0]];
+  }, [question.matchingPairs]);
 
   const toggleMulti = (idx: number) => {
     setSelectedMulti((prev) => (prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx]));
@@ -52,11 +69,63 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
     if (submittedState !== 'idle') setSubmittedState('idle');
   };
 
+  const handleSelectLeft = (leftId: string) => {
+    setActiveLeftId((prev) => (prev === leftId ? null : leftId));
+  };
+
+  const handleSelectRight = (rightId: string) => {
+    if (!activeLeftId) {
+      // If nothing active on left, pick the first unmatched left item or toggle off if matched
+      const existingEntry = Object.entries(matchingAnswers).find(([, r]) => r === rightId);
+      if (existingEntry) {
+        const next = { ...matchingAnswers };
+        delete next[existingEntry[0]];
+        setMatchingAnswers(next);
+        setDirtySinceSubmit(true);
+        if (submittedState !== 'idle') setSubmittedState('idle');
+        return;
+      }
+      const firstUnmatched = (question.matchingPairs ?? []).find((p) => !matchingAnswers[p.id]);
+      if (!firstUnmatched) return;
+      setMatchingAnswers((prev) => ({ ...prev, [firstUnmatched.id]: rightId }));
+      setDirtySinceSubmit(true);
+      if (submittedState !== 'idle') setSubmittedState('idle');
+      return;
+    }
+
+    setMatchingAnswers((prev) => {
+      const next = { ...prev };
+      // Ensure 1-to-1 clean assignment by clearing previous left using this rightId
+      for (const [k, v] of Object.entries(next)) {
+        if (v === rightId) delete next[k];
+      }
+      next[activeLeftId] = rightId;
+      return next;
+    });
+    setActiveLeftId(null);
+    setDirtySinceSubmit(true);
+    if (submittedState !== 'idle') setSubmittedState('idle');
+  };
+
+  const clearLeftMatch = (leftId: string) => {
+    setMatchingAnswers((prev) => {
+      const next = { ...prev };
+      delete next[leftId];
+      return next;
+    });
+    setDirtySinceSubmit(true);
+    if (submittedState !== 'idle') setSubmittedState('idle');
+  };
+
   const canSubmit = () => {
     if (!dirtySinceSubmit && submittedState !== 'idle') return false;
     if (question.type === 'single_choice') return selectedSingle !== null;
     if (question.type === 'multiple_select') return selectedMulti.length > 0;
     if (question.type === 'ordering') return orderIndices.length > 0;
+    if (question.type === 'matching') {
+      const pairs = question.matchingPairs ?? [];
+      return pairs.length > 0 && pairs.every((p) => Boolean(matchingAnswers[p.id]));
+    }
     if (question.type === 'short_answer') return shortAnswer.trim().length >= 8;
     return false;
   };
@@ -68,6 +137,7 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
       selectedSingle,
       selectedMulti,
       orderIndices,
+      matchingAnswers,
       rubricChecked,
     });
 
@@ -86,6 +156,8 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
     setSubmittedState('idle');
     setSelectedSingle(null);
     setSelectedMulti([]);
+    setMatchingAnswers({});
+    setActiveLeftId(null);
     setRubricChecked([]);
     setShortAnswer('');
     setHintsUsed(0);
@@ -97,10 +169,12 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
   };
 
   const revealHint = () => {
-    setHintsUsed((h) => Math.min(question.hints.length, h + 1));
+    setHintsUsed((h) => getNextHintCount(h, question.hints.length));
   };
 
   const isSelfRubric = question.type === 'short_answer';
+  const revealedHints = getRevealedHints(question.hints, hintsUsed);
+  const existingAttempt = learner.attempts[question.id];
 
   return (
     <div
@@ -119,6 +193,15 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
           <span className="text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>
             {question.difficulty}
           </span>
+          {question.type === 'matching' && (
+            <span
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold"
+              style={{ backgroundColor: 'var(--color-surface-2)', color: 'var(--color-cyan)' }}
+            >
+              <Link2 className="h-3 w-3" />
+              {lang === 'ar' ? 'مطابقة المفاهيم' : 'Matching'}
+            </span>
+          )}
           {isSelfRubric && (
             <span
               className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
@@ -129,9 +212,19 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
             </span>
           )}
         </div>
-        <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-          {question.sourceRef}
-        </span>
+        <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+          {existingAttempt && !existingAttempt.isDemo && (
+            <span
+              className="ltr-isolate rounded-md px-2 py-0.5 font-mono text-[11px]"
+              style={{ backgroundColor: 'var(--color-surface-2)', color: 'var(--color-text-secondary)' }}
+            >
+              {lang === 'ar'
+                ? `المراجعة القادمة: ${existingAttempt.intervalDays}د`
+                : `Next review: ${existingAttempt.intervalDays}d`}
+            </span>
+          )}
+          <span>{question.sourceRef}</span>
+        </div>
       </div>
 
       <h3 className="mb-4 text-base font-semibold leading-relaxed sm:text-lg" style={{ color: 'var(--color-text-primary)' }}>
@@ -261,6 +354,113 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
         </div>
       )}
 
+      {/* Accessible Pair Matching */}
+      {question.type === 'matching' && question.matchingPairs && (
+        <div className="space-y-3">
+          <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+            {lang === 'ar'
+              ? 'اختر عنصراً من العمود الأول ثم اضغط على الوصف المطابق له في العمود الثاني لربطهما:'
+              : 'Select an item from the first column, then click its corresponding description in the second column to link them:'}
+          </p>
+          <div className="grid gap-3 md:grid-cols-2">
+            {/* Left column */}
+            <div className="space-y-2">
+              {question.matchingPairs.map((pair, idx) => {
+                const isActive = activeLeftId === pair.id;
+                const linkedRightId = matchingAnswers[pair.id];
+                const linkedPair = linkedRightId
+                  ? question.matchingPairs!.find((p) => p.id === linkedRightId)
+                  : undefined;
+                return (
+                  <div key={pair.id} className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectLeft(pair.id)}
+                      aria-pressed={isActive}
+                      className="flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-start text-xs sm:text-sm"
+                      style={{
+                        backgroundColor: isActive ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
+                        borderColor: isActive
+                          ? 'var(--color-cyan)'
+                          : linkedPair
+                            ? 'var(--color-blue)'
+                            : 'var(--color-border)',
+                        color: 'var(--color-text-primary)',
+                      }}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="ltr-isolate flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[11px] font-bold"
+                          style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-cyan)' }}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span className="font-semibold">{pair.left[lang]}</span>
+                      </span>
+                      {linkedPair && (
+                        <span className="text-[11px] font-semibold" style={{ color: 'var(--color-accent-text)' }}>
+                          {lang === 'ar' ? 'مربوط' : 'Linked'}
+                        </span>
+                      )}
+                    </button>
+                    {linkedPair && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg px-3 py-1 text-[11px]" style={{ backgroundColor: 'var(--color-surface-2)', color: 'var(--color-text-secondary)' }}>
+                        <span className="truncate">→ {linkedPair.right[lang]}</span>
+                        <button
+                          type="button"
+                          onClick={() => clearLeftMatch(pair.id)}
+                          className="shrink-0 underline"
+                          style={{ color: 'var(--color-warning)' }}
+                        >
+                          {lang === 'ar' ? 'فك' : 'Unlink'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Right column */}
+            <div className="space-y-2">
+              {rightChoices.map((rightPair) => {
+                const matchedLeftIndex = question.matchingPairs!.findIndex(
+                  (p) => matchingAnswers[p.id] === rightPair.id
+                );
+                const isUsed = matchedLeftIndex >= 0;
+                return (
+                  <button
+                    key={rightPair.id}
+                    type="button"
+                    onClick={() => handleSelectRight(rightPair.id)}
+                    className="flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-start text-xs sm:text-sm"
+                    style={{
+                      backgroundColor: isUsed ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
+                      borderColor: activeLeftId
+                        ? 'var(--color-cyan)'
+                        : isUsed
+                          ? 'var(--color-blue)'
+                          : 'var(--color-border)',
+                      color: 'var(--color-text-primary)',
+                    }}
+                  >
+                    <span className="flex-1">{rightPair.right[lang]}</span>
+                    {isUsed && (
+                      <span
+                        className="ltr-isolate shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-bold"
+                        style={{ backgroundColor: 'var(--color-surface-1)', color: 'var(--color-cyan)' }}
+                      >
+                        #{matchedLeftIndex + 1}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Short Answer + Honest Self-Assessment Rubric */}
       {question.type === 'short_answer' && (
         <div className="space-y-4">
@@ -318,19 +518,21 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
         </div>
       )}
 
-      {/* Progressive Hints */}
-      {hintsUsed > 0 && (
+      {/* 3-Tier Progressive Hints */}
+      {revealedHints.length > 0 && (
         <div
-          className="mt-4 space-y-1.5 rounded-xl border p-3.5 text-xs sm:text-sm"
+          className="mt-4 space-y-2 rounded-xl border p-3.5 text-xs sm:text-sm"
           style={{ backgroundColor: 'var(--color-warning-bg)', borderColor: 'var(--color-border)' }}
         >
-          {question.hints.slice(0, hintsUsed).map((h, i) => (
+          {revealedHints.map((item, i) => (
             <div key={i} className="flex items-start gap-2">
               <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--color-warning)' }} />
-              <span style={{ color: 'var(--color-text-primary)' }}>
-                <strong>{lang === 'ar' ? `تلميح ${i + 1}: ` : `Hint ${i + 1}: `}</strong>
-                {h[lang]}
-              </span>
+              <div className="space-y-0.5">
+                <span className="block text-[11px] font-bold" style={{ color: 'var(--color-warning)' }}>
+                  {getHintTierLabel(i, lang)}
+                </span>
+                <span style={{ color: 'var(--color-text-primary)' }}>{item.text[lang]}</span>
+              </div>
             </div>
           ))}
         </div>
@@ -358,7 +560,7 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
                 : 'Submit Answer'}
           </button>
 
-          {hintsUsed < question.hints.length && submittedState !== 'correct' && (
+          {canRevealNextHint(hintsUsed, question.hints.length, submittedState === 'correct') && (
             <button
               type="button"
               onClick={revealHint}
@@ -448,7 +650,6 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
                         : 'Not quite right yet — review the misconception note and try again'}
               </p>
 
-              {/* Show misconception first on first wrong attempt without spoiling full explanation */}
               {!isSelfRubric && submittedState !== 'correct' && attemptCount === 1 && (
                 <p style={{ color: 'var(--color-text-primary)' }}>{question.misconceptionNote[lang]}</p>
               )}
@@ -458,6 +659,28 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Primary Technical References (Optional) */}
+      {question.references && question.references.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-3 text-xs" style={{ borderColor: 'var(--color-border)' }}>
+          <span style={{ color: 'var(--color-text-muted)' }}>
+            {lang === 'ar' ? 'مرجع موثق:' : 'Reference:'}
+          </span>
+          {question.references.map((ref, idx) => (
+            <a
+              key={idx}
+              href={ref.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 underline"
+              style={{ color: 'var(--color-accent-text)' }}
+            >
+              <span>{ref.title[lang]}</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          ))}
         </div>
       )}
     </div>

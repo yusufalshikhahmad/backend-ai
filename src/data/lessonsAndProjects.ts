@@ -8,11 +8,19 @@ export const QUIZ_QUESTIONS: Record<string, QuizQuestion> = {
     id: 'q-aib302-rag-grounding',
     lessonId: 'aib-302-rag-foundations',
     courseCode: 'AIB-302',
+    qualityStatus: 'draft',
     type: 'short_answer',
     assessmentMode: 'self_rubric',
     difficulty: 'architectural',
     skillTags: ['rag-architecture', 'chunking', 'grounding'],
     sourceRef: 'AIB-302 • Module 1 (Draft)',
+    references: [
+      {
+        title: { ar: 'توثيق pgvector للبحث المتجهي', en: 'pgvector Vector Similarity Search Docs' },
+        url: 'https://github.com/pgvector/pgvector',
+        publisher: 'pgvector',
+      },
+    ],
     prompt: {
       ar: 'لماذا نستخدم التقطيع المتداخل (Chunk Overlap) في أنظمة RAG بدلاً من تقطيع المستندات عند حد صارم بدون تداخل؟ اكتب إجابة مختصرة ثم قارنها بمعيار التقييم.',
       en: 'Why do RAG pipelines use Chunk Overlap instead of hard, non-overlapping splits? Write a short explanation and evaluate against the rubric.',
@@ -28,8 +36,12 @@ export const QUIZ_QUESTIONS: Record<string, QuizQuestion> = {
         en: 'Imagine a query whose answer spans the end of chunk 1 and the start of chunk 2.',
       },
       {
-        ar: 'فكّر أيضاً في الأثر الجانبي على عدد المقاطع المخزّنة إذا جعلت التداخل 50%.',
-        en: 'Also consider the storage and duplicate-token tradeoff if overlap is set too high (e.g. 50%).',
+        ar: 'فكّر في أثر فقدان الجملة المقطوعة على جودة المتجهات (Embeddings).',
+        en: 'Consider how split sentences degrade embedding semantic accuracy.',
+      },
+      {
+        ar: 'اذكر الموازنة: التداخل يحسن السياق لكن زيادته المفرطة ترفع التخزين وتكلفة التوكنز.',
+        en: 'Include the tradeoff: overlap preserves boundary context, while too much inflates storage and token budgets.',
       },
     ],
     explanation: {
@@ -46,10 +58,14 @@ export const QUIZ_QUESTIONS: Record<string, QuizQuestion> = {
 export const LESSONS: Record<string, Lesson> = {
   ...AIB100_LESSONS,
   'aib-302-rag-foundations': {
+    schemaVersion: 2,
     id: 'aib-302-l1',
     slug: 'aib-302-rag-foundations',
     courseCode: 'AIB-302',
     courseSlug: 'llm-applications-rag',
+    qualityStatus: 'draft',
+    tier: 'core',
+    environmentScope: 'simulated',
     title: {
       ar: 'معمارية RAG: التقطيع، الاسترجاع، والإسناد المرجعي',
       en: 'RAG Architecture: Chunking, Retrieval & Grounded Citations',
@@ -61,14 +77,22 @@ export const LESSONS: Record<string, Lesson> = {
     estimatedMinutes: 20,
     verifiedSource: false,
     sourceRef: {
-      ar: 'AIB-302 — مسودة تصميمية (بحاجة إلى مراجعة المصدر الرسمي عند توفر ملف PDF المنهج)',
-      en: 'AIB-302 — Design draft (pending official source PDF verification)',
+      ar: 'AIB-302 — مسودة تصميمية (معاينة أولية قبيل مرحلة توسيع الفصل الثالث)',
+      en: 'AIB-302 — Design draft preview',
     },
+    references: [
+      {
+        title: { ar: 'توثيق pgvector الرسمي', en: 'pgvector Official Documentation' },
+        url: 'https://github.com/pgvector/pgvector',
+        publisher: 'pgvector',
+      },
+    ],
     nextLabSlug: 'rag-playground',
     blocks: [
       {
         id: 'r1-outcome',
         type: 'outcome',
+        tier: 'core',
         title: { ar: 'مخرجات التعلم المستهدفة', en: 'Learning Outcomes' },
         items: [
           { ar: 'فهم المراحل الثلاث لخط أنابيب RAG: الفهرسة، الاسترجاع، والتوليد المسند.', en: 'Understand the 3 RAG stages: indexing, retrieval, and grounded generation.' },
@@ -78,6 +102,7 @@ export const LESSONS: Record<string, Lesson> = {
       {
         id: 'r2-diagram',
         type: 'diagram',
+        tier: 'core',
         diagramId: 'rag-flow',
         title: { ar: 'مخطط خط أنابيب RAG التوضيحي', en: 'Illustrative RAG Pipeline Diagram' },
         body: {
@@ -88,6 +113,7 @@ export const LESSONS: Record<string, Lesson> = {
       {
         id: 'r3-quiz',
         type: 'quiz',
+        tier: 'core',
         title: { ar: 'نقطة التحقق (تقييم ذاتي بالمعيار)', en: 'Checkpoint (Rubric Self-Check)' },
         quizQuestionId: 'q-aib302-rag-grounding',
       },
@@ -100,6 +126,7 @@ export const PROJECTS: ProjectBrief[] = [
     id: 'proj-aib100-env-audit',
     slug: 'linux-ai-service-scaffold',
     courseCode: 'AIB-100',
+    qualityStatus: 'approved',
     title: {
       ar: 'مشروع AIB-100: تأسيس بيئة خدمة AI خلفية آمنة على Linux',
       en: 'AIB-100 Project: Production-Ready Linux AI Service Environment',
@@ -116,8 +143,20 @@ export const PROJECTS: ProjectBrief[] = [
       ar: 'بيئة مشروع منظّمة وقابلة للتكرار تحتوي بنية مجلدات واضحة، قالب .env.example موثق، صلاحيات آمنة (600 للأسرار و 755 للسكربتات)، وقدرة مثبتة على تشخيص أعطال السجل والعمليات.',
       en: 'A clean, reproducible project workspace featuring standardized folders, a documented .env.example template, least-privilege modes (600 secrets / 755 scripts), and verified log/process troubleshooting.',
     },
-    verifiedSource: false,
+    verifiedSource: true,
     prerequisites: ['AIB-100'],
+    references: [
+      {
+        title: { ar: 'Twelve-Factor App: Config', en: 'Twelve-Factor App: Config' },
+        url: 'https://12factor.net/config',
+        publisher: 'Twelve-Factor',
+      },
+      {
+        title: { ar: 'دليل Astral uv للمشاريع', en: 'Astral uv Project Guide' },
+        url: 'https://docs.astral.sh/uv/',
+        publisher: 'Astral',
+      },
+    ],
     milestones: [
       {
         id: 'ms-1',
@@ -175,12 +214,12 @@ export const PROJECTS: ProjectBrief[] = [
       },
       {
         id: 'ms-4',
-        title: { ar: '٤. تشخيص فشل الإقلاع وتوثيق Runbook التشغيل (الدرس ٤)', en: '4. Startup Troubleshooting & Runbook Evidence (Lesson 4)' },
+        title: { ar: '٤. تشخيص فشل الإقلاع وتوثيق Runbook التشغيل (الدرس ٦)', en: '4. Startup Troubleshooting & Runbook Evidence (Lesson 6)' },
         description: {
           ar: 'فحص العمليات الجارية بـ ps، قراءة السجل، إصلاح عطل صلاحية 000 وغياب MODEL_API_KEY، وتوثيق دليل التشغيل.',
           en: 'Inspect processes with ps, trace logs, fix mode 000 + missing MODEL_API_KEY, and record your runbook.',
         },
-        linkedLessonSlug: 'aib-100-processes-troubleshooting',
+        linkedLessonSlug: 'aib-100-local-ai-stack-debug',
         linkedExerciseIds: ['ex-aib100-debug-crash'],
         acceptanceCriteria: [
           { ar: 'اجتياز تحدي التشخيص المستقل ٤ بالكامل.', en: 'Complete Independent Troubleshooting Exercise 4.' },
@@ -207,6 +246,7 @@ export const PROJECTS: ProjectBrief[] = [
     id: 'proj-aib302-rag-eval',
     slug: 'grounded-rag-service',
     courseCode: 'AIB-302',
+    qualityStatus: 'draft',
     title: {
       ar: 'خدمة RAG موثّقة المصادر مع تقييم الاسترجاع',
       en: 'Citation-Grounded RAG Service with Retrieval Eval',

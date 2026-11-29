@@ -1,21 +1,34 @@
-import { LearnerState, Course, CourseEvaluation } from '../types/academy';
+import {
+  AttemptHistoryEntry,
+  Course,
+  CourseEvaluation,
+  LearnerState,
+} from '../types/academy';
 import { COURSES } from '../data/curriculum';
 import { LESSONS, QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
 import { evaluateCurriculumGraph } from '../engine/prerequisites';
-import { computeNextAttempt } from '../engine/quizGrader';
+import {
+  computeNextAttempt,
+  createAttemptHistoryEntry,
+  DEFAULT_REVIEW_CONFIG,
+  sanitizeReviewConfig,
+} from '../engine/reviewEngine';
 
-export { computeNextAttempt };
+export { computeNextAttempt, createAttemptHistoryEntry, DEFAULT_REVIEW_CONFIG };
 
 export const STORAGE_KEY = 'ai_eng_academy_state_v1';
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export const DEFAULT_LEARNER_STATE: LearnerState = {
   schemaVersion: CURRENT_SCHEMA_VERSION,
   completedBlockIds: {},
+  openedLessons: {},
   lastVisitedLessonSlug: 'aib-100-linux-files-terminal',
   lastVisitedBlockIndex: {},
   reflections: {},
   attempts: {},
+  attemptHistory: [],
+  reviewConfig: { ...DEFAULT_REVIEW_CONFIG },
   completedLabs: [],
   completedExercises: [],
   projects: {},
@@ -27,15 +40,15 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 }
 
 /**
- * Pure schema validator & migrator (v1 unversioned -> v2 versioned).
- * Recovering gracefully from corrupted/partial JSON without crashing.
+ * Pure schema validator & migrator (v1/v2 -> v3 versioned).
+ * Recovers gracefully from corrupted/partial JSON without crashing.
  */
 export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
-  if (!raw) return { ...DEFAULT_LEARNER_STATE };
+  if (!raw) return { ...DEFAULT_LEARNER_STATE, reviewConfig: { ...DEFAULT_REVIEW_CONFIG } };
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!isPlainObject(parsed)) {
-      return { ...DEFAULT_LEARNER_STATE };
+      return { ...DEFAULT_LEARNER_STATE, reviewConfig: { ...DEFAULT_REVIEW_CONFIG } };
     }
 
     const completedBlockIds: Record<string, string[]> = {};
@@ -43,6 +56,15 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
       for (const [slug, ids] of Object.entries(parsed.completedBlockIds)) {
         if (Array.isArray(ids)) {
           completedBlockIds[slug] = ids.filter((x): x is string => typeof x === 'string');
+        }
+      }
+    }
+
+    const openedLessons: Record<string, number> = {};
+    if (isPlainObject(parsed.openedLessons)) {
+      for (const [slug, ts] of Object.entries(parsed.openedLessons)) {
+        if (typeof ts === 'number' && Number.isFinite(ts) && ts > 0) {
+          openedLessons[slug] = ts;
         }
       }
     }
@@ -90,6 +112,35 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
       }
     }
 
+    const attemptHistory: AttemptHistoryEntry[] = [];
+    if (Array.isArray(parsed.attemptHistory)) {
+      for (const item of parsed.attemptHistory) {
+        if (
+          isPlainObject(item) &&
+          typeof item.id === 'string' &&
+          typeof item.questionId === 'string' &&
+          (item.correctness === 'correct' || item.correctness === 'partial' || item.correctness === 'incorrect') &&
+          typeof item.timestamp === 'number'
+        ) {
+          attemptHistory.push({
+            id: item.id,
+            questionId: item.questionId,
+            correctness: item.correctness,
+            assessmentMode:
+              item.assessmentMode === 'self_rubric' ? 'self_rubric' : 'objective',
+            hintCount: typeof item.hintCount === 'number' ? item.hintCount : 0,
+            timestamp: item.timestamp,
+            intervalDays: typeof item.intervalDays === 'number' ? item.intervalDays : 0,
+            isDemo: Boolean(item.isDemo),
+          });
+        }
+      }
+    }
+
+    const reviewConfig = sanitizeReviewConfig(
+      isPlainObject(parsed.reviewConfig) ? (parsed.reviewConfig as Partial<LearnerState['reviewConfig']>) : undefined
+    );
+
     const completedLabs = Array.isArray(parsed.completedLabs)
       ? parsed.completedLabs.filter((x): x is string => typeof x === 'string')
       : [];
@@ -120,6 +171,7 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
     return {
       schemaVersion: CURRENT_SCHEMA_VERSION,
       completedBlockIds,
+      openedLessons,
       lastVisitedLessonSlug:
         typeof parsed.lastVisitedLessonSlug === 'string'
           ? parsed.lastVisitedLessonSlug
@@ -127,13 +179,15 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
       lastVisitedBlockIndex,
       reflections,
       attempts,
+      attemptHistory,
+      reviewConfig,
       completedLabs,
       completedExercises,
       projects,
       demoReviewLoaded: Boolean(parsed.demoReviewLoaded),
     };
   } catch {
-    return { ...DEFAULT_LEARNER_STATE };
+    return { ...DEFAULT_LEARNER_STATE, reviewConfig: { ...DEFAULT_REVIEW_CONFIG } };
   }
 }
 
@@ -146,7 +200,7 @@ export function loadLearnerState(): LearnerState {
     }
     return migrated;
   } catch {
-    return { ...DEFAULT_LEARNER_STATE };
+    return { ...DEFAULT_LEARNER_STATE, reviewConfig: { ...DEFAULT_REVIEW_CONFIG } };
   }
 }
 

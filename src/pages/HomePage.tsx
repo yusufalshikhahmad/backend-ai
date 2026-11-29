@@ -54,8 +54,28 @@ export const HomePage: React.FC = () => {
       navigate(mode === 'lab' ? '/lab/linux-aib100?ex=ex-aib100-logs-perms' : '/lesson/aib-100-permissions-pipes-logs');
       return;
     }
-    if (q.includes('process') || q.includes('debug') || q.includes('troubleshoot') || q.includes('ps ') || q.includes('عمليات') || q.includes('تشخيص')) {
-      navigate(mode === 'lab' ? '/lab/linux-aib100?ex=ex-aib100-debug-crash' : '/lesson/aib-100-processes-troubleshooting');
+    if (q.includes('uv') || q.includes('venv') || q.includes('pyproject') || q.includes('pip') || q.includes('بيئة افتراضية')) {
+      navigate('/lesson/aib-100-python-toolchains');
+      return;
+    }
+    if (q.includes('gpu') || q.includes('cuda') || q.includes('pytorch') || q.includes('nvidia') || q.includes('vram') || q.includes('كرت')) {
+      navigate('/lesson/aib-100-cpu-gpu-pytorch');
+      return;
+    }
+    if (
+      q.includes('process') ||
+      q.includes('debug') ||
+      q.includes('troubleshoot') ||
+      q.includes('ps ') ||
+      q.includes('docker') ||
+      q.includes('ollama') ||
+      q.includes('pgvector') ||
+      q.includes('postgres') ||
+      q.includes('redis') ||
+      q.includes('عمليات') ||
+      q.includes('تشخيص')
+    ) {
+      navigate(mode === 'lab' ? '/lab/linux-aib100?ex=ex-aib100-debug-crash' : '/lesson/aib-100-local-ai-stack-debug');
       return;
     }
     if (q.includes('linux') || q.includes('terminal') || q.includes('لينكس') || q.includes('طرفية') || q.includes('ملفات') || q.includes('aib-100')) {
@@ -436,8 +456,8 @@ export const HomePage: React.FC = () => {
             <Layers className="h-5 w-5 shrink-0" style={{ color: 'var(--color-cyan)' }} />
             <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
               {lang === 'ar'
-                ? 'خطة اليوم المقترحة: أكمل دروس AIB-100 الأربعة ← اجتز تمارين الطرفية الأربعة ← استوفِ أدلة مشروعك الأول.'
-                : "Today's plan: Finish all 4 AIB-100 lessons → Pass the 4 Linux lab exercises → Verify project milestones."}
+                ? 'خطة اليوم المقترحة: أكمل دروس AIB-100 الستة ← اجتز تمارين الطرفية الأربعة ← استوفِ أدلة مشروعك الأول.'
+                : "Today's plan: Finish all 6 AIB-100 lessons → Pass the 4 Linux lab exercises → Verify project milestones."}
             </p>
           </div>
           <button

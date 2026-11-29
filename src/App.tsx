@@ -11,9 +11,10 @@ import { LabPage } from './pages/LabPage';
 import { ReviewPage } from './pages/ReviewPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { AuthorPreviewPage } from './pages/AuthorPreviewPage';
 
 const AppRouter: React.FC = () => {
-  const { route, lang } = useAcademy();
+  const { route, lang, navigate } = useAcademy();
 
   const renderPage = () => {
     const pathnameOnly = route.split('?')[0] || '/';
@@ -61,13 +62,16 @@ const AppRouter: React.FC = () => {
     if (cleanRoute === '/profile') {
       return <ProfilePage />;
     }
+    if (cleanRoute === '/author') {
+      return <AuthorPreviewPage />;
+    }
 
     return (
       <NotFoundState
         lang={lang}
         titleAr="الصفحة المطلوبة غير موجودة"
         titleEn="Page Not Found"
-        descriptionAr={`المسار "${route}" غير متاح في هذه النسخة الأولية (Prototype 0.2).`}
+        descriptionAr={`المسار "${route}" غير متاح في هذه النسخة الأولية (Prototype 0.3).`}
         descriptionEn={`The route "${route}" does not exist in this prototype.`}
         primaryCtaPath="/"
         primaryCtaAr="العودة إلى الرئيسية"
@@ -91,12 +95,22 @@ const AppRouter: React.FC = () => {
         }}
       >
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-2">
-          <span className="ltr-isolate font-mono">AI Engineering Academy • Prototype 0.2 (Stage 2 AIB-100 Draft PDF Pending)</span>
-          <span>
-            {lang === 'ar'
-              ? 'الطرفية والتقدّم يعملان محلياً في المتصفح (Safe Sandbox & localStorage)'
-              : 'Terminal sandbox & progress run locally in-browser (no arbitrary shell)'}
-          </span>
+          <span className="ltr-isolate font-mono">AI Engineering Academy • Prototype 0.3 (Stage 3 Learning Engine)</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => navigate('/author')}
+              className="font-semibold underline"
+              style={{ color: 'var(--color-accent-text)' }}
+            >
+              {lang === 'ar' ? 'استوديو التأليف والمعاينة' : 'Author Studio'}
+            </button>
+            <span>
+              {lang === 'ar'
+                ? 'الطرفية والتقدّم يعملان محلياً في المتصفح (Safe Sandbox & localStorage)'
+                : 'Terminal sandbox & progress run locally in-browser (no arbitrary shell)'}
+            </span>
+          </div>
         </div>
       </footer>
     </div>

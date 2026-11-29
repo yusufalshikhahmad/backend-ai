@@ -2,16 +2,17 @@
 
 منصة تعليمية عربية/إنجليزية تحول منهج AI Backend Engineering — Python on Linux إلى رحلة تفاعلية ومبنية على المشاريع، بدل تجربة PDF وفيديوهات فقط.
 
-**الحالة:** Prototype 0.2 / Stage 2 (Content Foundation & AIB-100 Complete — Draft Pending Official PDF)  
-المنصة تطبّق تجربة تعلم تفاعلية كاملة لمقرر **AIB-100** (٤ دروس متسلسلة، ٤ تمارين طرفية آمنة، ١٢ سؤال تحقق بملاحظات أخطاء شائعة وتلميحات متدرجة، ومشروع بـ ٤ محطات أدلة)، بالإضافة إلى خريطة المنهج الكاملة (١٦ مقرراً) ومعاينة `AIB-302` / `AIB-303`.
+**الحالة:** Prototype 0.3 / Stage 3 (Learning Engine MVP & Enhanced 6-Lesson AIB-100 Track)  
+المنصة تطبّق محرك تعلم مبني على المخططات (`Schema v2`) ومقرر **AIB-100** موسعاً (٦ دروس تفاعلية، ٦ محاكيات مفاهيم تفاعلية، ٤ تمارين طرفية آمنة، ١٧ سؤال تحقق مع تلميحات من ٣ مستويات ومطابقة، ومشروع بـ ٤ محطات أدلة)، مع لوحة **استوديو التأليف والمعاينة (`/author`)**، وخريطة المنهج الكاملة (١٦ مقرراً) ومعاينة `AIB-302` / `AIB-303`.
 
-## Current Verified Inventory (Stage 2)
+## Current Verified Inventory (Stage 3)
 - **Catalog:** 16 courses across 4 semesters (`src/data/curriculum.ts`)
-- **Published Lessons:** 5 interactive lessons (`4` sequential `AIB-100` lessons + `1` draft `AIB-302` lesson)
-- **Question Bank:** 13 bilingual questions (`12` for `AIB-100` across single-choice, multiple-select, ordering, and self-rubric teach-back + `1` `AIB-302` self-rubric)
-- **Interactive Labs:** Safe Linux terminal sandbox (`4` sequential `AIB-100` exercises with virtual permissions, `export`/`env`, pipes, and `ps`), Toy RAG Playground, and Agent Tool Loop visualizer
+- **Published Lessons:** 7 schema v2 interactive lessons (`6` sequential `AIB-100` approved lessons covering Linux, `.env`, permissions/logs, Python/`uv`, CPU/GPU/CUDA/PyTorch, and Docker/Ollama/pgvector/Redis debugging + `1` draft `AIB-302` lesson)
+- **Question Bank:** 18 bilingual questions (`17` for `AIB-100` across `single_choice`, `multiple_select`, `ordering`, `matching`, and `self_rubric` + `1` `AIB-302` `self_rubric`), all with 3-tier hints on approved items and primary documentation `https://` references
+- **Learning Engine:** Data-driven `LessonBlockRenderer` supporting 18 block types (`code_trace`, `interactive_viz`, `flashcards`, `matching`, `instructor_note`, collapsible `enrichment`, etc.), 5-tier mastery model (`masteryEngine.ts`), configurable spaced-review scheduler (`reviewEngine.ts`), and `/author` live JSON draft previewer
+- **Interactive Labs:** Safe Linux terminal sandbox (`4` sequential `AIB-100` exercises with virtual permissions, `export`/`env`, pipes, and `ps`), 6 in-lesson interactive sandboxes, Toy RAG Playground, and Agent Tool Loop visualizer
 - **Projects:** 2 workspaces (`AIB-100` 4-milestone service scaffold with evidence verification + `AIB-302` draft)
-- **Known Limitations:** Original curriculum PDF is not in the repository (`verifiedSource: false` on draft records); persistence uses browser `localStorage` only; no backend, user authentication, AI tutor, or real OS/Python execution yet.
+- **Known Limitations:** Persistence uses browser `localStorage` (`schemaVersion: 3`) only; no backend, user authentication, AI tutor, or arbitrary OS/Python execution yet.
 
 ## Development & Verification Commands
 ```bash
@@ -73,6 +74,12 @@ npm run build
 - [AIB-100 Quality Checklist](docs/20-aib100-quality-checklist.md)
 - [AIB-100 Source Traceability](docs/21-aib100-source-traceability.md)
 - [AIB-100 Curriculum Source Map](content/curriculum/aib-100-source-map.md)
+- [Educational Quality Audit](docs/23-educational-quality-audit.md)
+- [Learning Engine Architecture](docs/24-learning-engine-architecture.md)
+- [Content Schema v2](docs/25-content-schema.md)
+- [Improved Curriculum Proposal](docs/26-improved-curriculum-proposal.md)
+- [Learning Assessment Design](docs/27-learning-assessment-design.md)
+- [Stage 3 Delivery Report](docs/28-stage-3-delivery-report.md)
 
 ## MVP
 Course map, schema-based lesson blocks, checkpoints, hints, quizzes, local progress, spaced review, dashboard, responsive RTL/LTR, complete AIB-100 content track and safe simulated terminal.

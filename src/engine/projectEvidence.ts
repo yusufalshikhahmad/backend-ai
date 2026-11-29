@@ -10,7 +10,9 @@ export const AIB100_LESSON_SLUGS_ORDER: readonly string[] = [
   'aib-100-linux-files-terminal',
   'aib-100-files-env-secrets',
   'aib-100-permissions-pipes-logs',
-  'aib-100-processes-troubleshooting',
+  'aib-100-python-toolchains',
+  'aib-100-cpu-gpu-pytorch',
+  'aib-100-local-ai-stack-debug',
 ];
 
 export interface Aib100ProgressSummary {
@@ -26,7 +28,9 @@ export interface Aib100ProgressSummary {
 
 export function isLessonCompleted(lesson: Lesson, learner: LearnerState): boolean {
   const doneIds = new Set(learner.completedBlockIds[lesson.slug] ?? []);
-  return lesson.blocks.length > 0 && lesson.blocks.every((b) => doneIds.has(b.id));
+  const requiredBlocks = lesson.blocks.filter((b) => b.tier !== 'enrichment');
+  const targets = requiredBlocks.length > 0 ? requiredBlocks : lesson.blocks;
+  return targets.length > 0 && targets.every((b) => doneIds.has(b.id));
 }
 
 export function getAib100ProgressSummary(
@@ -37,16 +41,20 @@ export function getAib100ProgressSummary(
   let totalBlocks = 0;
   let completedBlocks = 0;
   let firstIncompleteSlug: string | null = null;
+  let availableLessons = 0;
 
   for (const slug of AIB100_LESSON_SLUGS_ORDER) {
     const lesson = lessonsBySlug[slug];
     if (!lesson) continue;
+    availableLessons += 1;
     const doneIds = new Set(learner.completedBlockIds[slug] ?? []);
-    const doneCount = lesson.blocks.filter((b) => doneIds.has(b.id)).length;
-    totalBlocks += lesson.blocks.length;
+    const requiredBlocks = lesson.blocks.filter((b) => b.tier !== 'enrichment');
+    const targets = requiredBlocks.length > 0 ? requiredBlocks : lesson.blocks;
+    const doneCount = targets.filter((b) => doneIds.has(b.id)).length;
+    totalBlocks += targets.length;
     completedBlocks += doneCount;
 
-    if (doneCount === lesson.blocks.length && lesson.blocks.length > 0) {
+    if (doneCount === targets.length && targets.length > 0) {
       completedLessons += 1;
     } else if (!firstIncompleteSlug) {
       firstIncompleteSlug = slug;
@@ -69,7 +77,7 @@ export function getAib100ProgressSummary(
   ).length;
 
   return {
-    totalLessons: AIB100_LESSON_SLUGS_ORDER.length,
+    totalLessons: availableLessons,
     completedLessons,
     totalBlocks,
     completedBlocks,

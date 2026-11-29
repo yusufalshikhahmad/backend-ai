@@ -1,8 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import { List, LayoutGrid, ArrowLeft, ArrowRight, AlertTriangle, BookOpen, Terminal, Lock } from 'lucide-react';
+import { List, LayoutGrid, ArrowLeft, ArrowRight, AlertTriangle, BookOpen, Terminal, Lock, FileCode2 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { COURSES, SEMESTER_META } from '../data/curriculum';
+import { LESSONS, QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
 import { evaluateAllCourses } from '../state/learnerStore';
+import { getLessonMasterySummary } from '../engine/masteryEngine';
 import { StatusBadge } from '../components/StatusBadge';
 import { NotFoundState } from '../components/NotFoundState';
 import { Course } from '../types/academy';
@@ -149,8 +151,10 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
             </h2>
             <div className="space-y-3">
               {selectedCourse.modules.map((mod) => {
+                const modLesson = mod.lessonSlug ? LESSONS[mod.lessonSlug] : undefined;
                 const modDoneIds = mod.lessonSlug ? (learner.completedBlockIds[mod.lessonSlug] ?? []) : [];
                 const modLessonDone = modDoneIds.length > 0;
+                const mastery = modLesson ? getLessonMasterySummary(modLesson, learner, QUIZ_QUESTIONS) : null;
                 return (
                 <div
                   key={mod.id}
@@ -158,9 +162,23 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
                   style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
                 >
                   <div>
-                    <h3 className="text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>
-                      {mod.title[lang]}
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>
+                        {mod.title[lang]}
+                      </h3>
+                      {mastery && mastery.level !== 'not_started' && (
+                        <span
+                          className="ltr-isolate rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold"
+                          style={{
+                            backgroundColor: mastery.level === 'mastered' || mastery.level === 'completed' ? 'var(--color-success-bg)' : 'var(--color-surface-3)',
+                            borderColor: 'var(--color-border)',
+                            color: mastery.level === 'mastered' || mastery.level === 'completed' ? 'var(--color-success)' : 'var(--color-accent-text)',
+                          }}
+                        >
+                          {mastery.level} ({mastery.pct}%)
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                       ~{mod.estimatedMinutes} {lang === 'ar' ? 'دقيقة' : 'min'}
                       {modLessonDone && (
@@ -218,44 +236,60 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
           </h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
             {lang === 'ar'
-              ? '١٦ مقرراً موزعة على ٤ فصول. يغطي AIB-100 حالياً مساراً تفاعلياً كاملاً (٤ دروس، ٤ تمارين طرفية، ١٢ سؤالاً، ومشروعاً) مع معاينة لـ AIB-302 و AIB-303.'
-              : '16 catalog courses across 4 semesters. AIB-100 now includes a full 4-lesson interactive track (4 terminal exercises, 12 questions, 1 project) plus AIB-302/AIB-303 previews.'}
+              ? '١٦ مقرراً موزعة على ٤ فصول. يغطي AIB-100 مساراً تفاعلياً متكاملاً (٦ دروس، ٤ تمارين طرفية، ١٧ سؤالاً، ومشروعاً موثقاً) مع معاينة لـ AIB-302 و AIB-303.'
+              : '16 catalog courses across 4 semesters. AIB-100 includes a 6-lesson interactive track (4 terminal exercises, 17 AIB-100 checkpoints, 1 verified project) plus AIB-302/AIB-303 previews.'}
           </p>
         </div>
 
-        {/* Accessible Map / List Toggle */}
-        <div
-          className="inline-flex rounded-xl border p-1"
-          role="group"
-          aria-label={lang === 'ar' ? 'طريقة العرض' : 'View format'}
-          style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
-        >
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setViewMode('map')}
-            aria-pressed={viewMode === 'map'}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
+            onClick={() => navigate('/author')}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold"
             style={{
-              backgroundColor: viewMode === 'map' ? 'var(--color-surface-3)' : 'transparent',
-              color: viewMode === 'map' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+              backgroundColor: 'var(--color-surface-1)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-accent-text)',
             }}
           >
-            <LayoutGrid className="h-4 w-4" />
-            <span>{lang === 'ar' ? 'خريطة الفصول' : 'Semester Map'}</span>
+            <FileCode2 className="h-4 w-4" />
+            <span>{lang === 'ar' ? 'استوديو التأليف والمعاينة' : 'Author & Preview Studio'}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('list')}
-            aria-pressed={viewMode === 'list'}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
-            style={{
-              backgroundColor: viewMode === 'list' ? 'var(--color-surface-3)' : 'transparent',
-              color: viewMode === 'list' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
-            }}
+
+          {/* Accessible Map / List Toggle */}
+          <div
+            className="inline-flex rounded-xl border p-1"
+            role="group"
+            aria-label={lang === 'ar' ? 'طريقة العرض' : 'View format'}
+            style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
           >
-            <List className="h-4 w-4" />
-            <span>{lang === 'ar' ? 'قائمة نصية ميسّرة' : 'Accessible List'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('map')}
+              aria-pressed={viewMode === 'map'}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
+              style={{
+                backgroundColor: viewMode === 'map' ? 'var(--color-surface-3)' : 'transparent',
+                color: viewMode === 'map' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+              }}
+            >
+              <LayoutGrid className="h-4 w-4" />
+              <span>{lang === 'ar' ? 'خريطة الفصول' : 'Semester Map'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
+              style={{
+                backgroundColor: viewMode === 'list' ? 'var(--color-surface-3)' : 'transparent',
+                color: viewMode === 'list' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+              }}
+            >
+              <List className="h-4 w-4" />
+              <span>{lang === 'ar' ? 'قائمة نصية ميسّرة' : 'Accessible List'}</span>
+            </button>
+          </div>
         </div>
       </div>
 

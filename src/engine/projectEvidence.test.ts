@@ -62,9 +62,9 @@ test('project reaches evidence_ready only when lessons, exercises, deliverables,
   assert.equal(readyReport.completedMilestonesCount, 4);
 });
 
-test('getAib100ProgressSummary aggregates all 4 AIB-100 lessons and points to active lesson', () => {
+test('getAib100ProgressSummary aggregates all 6 AIB-100 lessons and points to active lesson', () => {
   const initial = getAib100ProgressSummary(DEFAULT_LEARNER_STATE, LESSONS);
-  assert.equal(initial.totalLessons, 4);
+  assert.equal(initial.totalLessons, 6);
   assert.equal(initial.completedLessons, 0);
   assert.equal(initial.pct, 0);
   assert.equal(initial.activeLessonSlug, 'aib-100-linux-files-terminal');

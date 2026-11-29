@@ -85,6 +85,51 @@ test('ordering distinguishes exact match, partial alignment, and incorrect order
   );
 });
 
+test('matching grades exact, partial, and incorrect objectively', () => {
+  const q = QUIZ_QUESTIONS['q-aib100-permissions-match'];
+  const pairs = q.matchingPairs ?? [];
+  assert.ok(pairs.length >= 3);
+
+  const exactAnswers = Object.fromEntries(pairs.map((p) => [p.id, p.id]));
+  assert.equal(
+    gradeQuestionAttempt(q, {
+      selectedSingle: null,
+      selectedMulti: [],
+      orderIndices: [],
+      matchingAnswers: exactAnswers,
+      rubricChecked: [],
+    }).correctness,
+    'correct'
+  );
+
+  const partialAnswers = {
+    [pairs[0].id]: pairs[0].id,
+    [pairs[1].id]: pairs[1].id,
+    [pairs[2].id]: pairs[0].id,
+  };
+  assert.equal(
+    gradeQuestionAttempt(q, {
+      selectedSingle: null,
+      selectedMulti: [],
+      orderIndices: [],
+      matchingAnswers: partialAnswers,
+      rubricChecked: [],
+    }).correctness,
+    'partial'
+  );
+
+  assert.equal(
+    gradeQuestionAttempt(q, {
+      selectedSingle: null,
+      selectedMulti: [],
+      orderIndices: [],
+      matchingAnswers: {},
+      rubricChecked: [],
+    }).correctness,
+    'incorrect'
+  );
+});
+
 test('short_answer explicitly returns self_rubric assessmentMode across rubric counts', () => {
   const q = QUIZ_QUESTIONS['q-aib302-rag-grounding'];
   const partialRes = gradeQuestionAttempt(q, {
@@ -135,9 +180,9 @@ test('review scheduler marks wrong answers due immediately, caps hint-assisted t
   assert.deepEqual(due.map((d) => d.questionId), ['q1']);
 });
 
-test('every question in QUIZ_QUESTIONS meets Stage 2 bilingual and pedagogical invariants', () => {
+test('every question in QUIZ_QUESTIONS meets Stage 3 bilingual and pedagogical invariants', () => {
   const all = Object.values(QUIZ_QUESTIONS);
-  assert.ok(all.length >= 13);
+  assert.ok(all.length >= 18);
   for (const q of all) {
     assert.ok(q.prompt.ar.trim().length > 0);
     assert.ok(q.prompt.en.trim().length > 0);

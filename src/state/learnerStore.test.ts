@@ -53,5 +53,44 @@ test('preserves valid completedExercises during v2 state load and filters non-st
     completedExercises: ['ex-aib100-nav-tree', 99, 'ex-aib100-env-config'],
   });
   const loaded = parseAndMigrateLearnerState(raw);
+  assert.equal(loaded.schemaVersion, CURRENT_SCHEMA_VERSION);
   assert.deepEqual(loaded.completedExercises, ['ex-aib100-nav-tree', 'ex-aib100-env-config']);
+  assert.deepEqual(loaded.openedLessons, {});
+  assert.deepEqual(loaded.attemptHistory, []);
+  assert.equal(loaded.reviewConfig.cleanBaseDays, 3);
+});
+
+test('migrates v3 openedLessons, attemptHistory, and reviewConfig cleanly while sanitizing invalid entries', () => {
+  const raw = JSON.stringify({
+    schemaVersion: 3,
+    openedLessons: {
+      'aib-100-linux-files-terminal': 1700000000000,
+      invalid: -10,
+    },
+    attemptHistory: [
+      {
+        id: 'h1',
+        questionId: 'q-aib100-pwd-vs-ls',
+        correctness: 'correct',
+        assessmentMode: 'objective',
+        hintCount: 0,
+        timestamp: 1700000000000,
+        intervalDays: 3,
+      },
+      { bad: true },
+    ],
+    reviewConfig: {
+      incorrectIntervalDays: 1,
+      cleanBaseDays: 5,
+      maxIntervalDays: 20,
+      prioritizeFailed: false,
+    },
+  });
+  const loaded = parseAndMigrateLearnerState(raw);
+  assert.equal(loaded.openedLessons['aib-100-linux-files-terminal'], 1700000000000);
+  assert.equal(loaded.openedLessons['invalid'], undefined);
+  assert.equal(loaded.attemptHistory.length, 1);
+  assert.equal(loaded.attemptHistory[0].questionId, 'q-aib100-pwd-vs-ls');
+  assert.equal(loaded.reviewConfig.cleanBaseDays, 5);
+  assert.equal(loaded.reviewConfig.prioritizeFailed, false);
 });

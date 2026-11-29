@@ -1,0 +1,179 @@
+import {
+  BlockType,
+  Course,
+  LearnerState,
+  Lesson,
+  LessonMasteryLevel,
+  QuizQuestion,
+} from '../types/academy';
+
+export const ACTIVE_PRACTICE_BLOCK_TYPES: ReadonlySet<BlockType> = new Set([
+  'prediction',
+  'code_trace',
+  'interactive_viz',
+  'terminal_sim',
+  'quiz',
+  'matching',
+  'flashcards',
+]);
+
+export interface LessonMasterySummary {
+  slug: string;
+  level: LessonMasteryLevel;
+  requiredBlocksTotal: number;
+  requiredBlocksDone: number;
+  enrichmentBlocksTotal: number;
+  enrichmentBlocksDone: number;
+  activeBlocksTotal: number;
+  activeBlocksDone: number;
+  objectiveQuestionsTotal: number;
+  objectiveQuestionsPassed: number;
+  linkedExercisesTotal: number;
+  linkedExercisesPassed: number;
+  pct: number;
+}
+
+export function getLessonMasterySummary(
+  lesson: Lesson,
+  learner: LearnerState,
+  questionsById: Record<string, QuizQuestion>
+): LessonMasterySummary {
+  const doneIds = new Set(learner.completedBlockIds[lesson.slug] ?? []);
+  const isOpened = Boolean(
+    learner.openedLessons?.[lesson.slug] ||
+      learner.lastVisitedBlockIndex?.[lesson.slug] !== undefined ||
+      doneIds.size > 0
+  );
+
+  // Enrichment blocks are optional deep dives and never block core completion
+  const requiredBlocks = lesson.blocks.filter((b) => b.tier !== 'enrichment');
+  const enrichmentBlocks = lesson.blocks.filter((b) => b.tier === 'enrichment');
+
+  const requiredBlocksDone = requiredBlocks.filter((b) => doneIds.has(b.id)).length;
+  const enrichmentBlocksDone = enrichmentBlocks.filter((b) => doneIds.has(b.id)).length;
+
+  const conceptualBlocks = requiredBlocks.filter((b) => !ACTIVE_PRACTICE_BLOCK_TYPES.has(b.type));
+  const conceptualDone = conceptualBlocks.filter((b) => doneIds.has(b.id)).length;
+
+  const activeBlocks = requiredBlocks.filter((b) => ACTIVE_PRACTICE_BLOCK_TYPES.has(b.type));
+  const activeDone = activeBlocks.filter((b) => doneIds.has(b.id)).length;
+
+  const linkedExerciseIds = requiredBlocks
+    .map((b) => b.terminalConfig?.exerciseId)
+    .filter((id): id is string => Boolean(id));
+  const linkedExercisesPassed = linkedExerciseIds.filter((id) =>
+    learner.completedExercises.includes(id)
+  ).length;
+
+  const quizIdsFromBlocks = requiredBlocks
+    .map((b) => b.quizQuestionId)
+    .filter((id): id is string => Boolean(id));
+  const lessonObjectiveQuestions = Object.values(questionsById).filter(
+    (q) =>
+      (q.lessonId === lesson.slug || quizIdsFromBlocks.includes(q.id)) &&
+      q.type !== 'short_answer'
+  );
+  const objectiveQuestionsPassed = lessonObjectiveQuestions.filter((q) => {
+    const a = learner.attempts[q.id];
+    return a && !a.isDemo && a.correctness === 'correct';
+  }).length;
+
+  const allRequiredDone =
+    requiredBlocks.length > 0 && requiredBlocksDone === requiredBlocks.length;
+  const allObjectivePassed =
+    lessonObjectiveQuestions.length === 0 ||
+    objectiveQuestionsPassed === lessonObjectiveQuestions.length;
+  const allExercisesPassed =
+    linkedExerciseIds.length === 0 || linkedExercisesPassed === linkedExerciseIds.length;
+
+  let level: LessonMasteryLevel = 'not_started';
+  if (allRequiredDone && allObjectivePassed && allExercisesPassed) {
+    level = 'mastered';
+  } else if (allRequiredDone) {
+    level = 'completed';
+  } else if (activeDone > 0 || linkedExercisesPassed > 0 || objectiveQuestionsPassed > 0) {
+    level = 'practiced';
+  } else if (
+    requiredBlocksDone >= 2 ||
+    (conceptualBlocks.length > 0 && conceptualDone >= Math.ceil(conceptualBlocks.length / 2))
+  ) {
+    level = 'studied';
+  } else if (isOpened || requiredBlocksDone > 0) {
+    level = 'opened';
+  }
+
+  return {
+    slug: lesson.slug,
+    level,
+    requiredBlocksTotal: requiredBlocks.length,
+    requiredBlocksDone,
+    enrichmentBlocksTotal: enrichmentBlocks.length,
+    enrichmentBlocksDone,
+    activeBlocksTotal: activeBlocks.length,
+    activeBlocksDone: activeDone,
+    objectiveQuestionsTotal: lessonObjectiveQuestions.length,
+    objectiveQuestionsPassed,
+    linkedExercisesTotal: linkedExerciseIds.length,
+    linkedExercisesPassed,
+    pct:
+      requiredBlocks.length > 0
+        ? Math.round((requiredBlocksDone / requiredBlocks.length) * 100)
+        : 0,
+  };
+}
+
+export interface CourseMasterySummary {
+  courseCode: string;
+  lessons: LessonMasterySummary[];
+  countsByLevel: Record<LessonMasteryLevel, number>;
+  completedOrMasteredCount: number;
+  masteredCount: number;
+  totalLessons: number;
+  overallPct: number;
+}
+
+export function getCourseMasterySummary(
+  course: Course,
+  learner: LearnerState,
+  lessonsBySlug: Record<string, Lesson>,
+  questionsById: Record<string, QuizQuestion>
+): CourseMasterySummary {
+  const slugs = new Set<string>();
+  if (course.primaryLessonSlug) slugs.add(course.primaryLessonSlug);
+  for (const mod of course.modules) {
+    if (mod.lessonSlug) slugs.add(mod.lessonSlug);
+  }
+
+  const countsByLevel: Record<LessonMasteryLevel, number> = {
+    not_started: 0,
+    opened: 0,
+    studied: 0,
+    practiced: 0,
+    completed: 0,
+    mastered: 0,
+  };
+
+  const lessons: LessonMasterySummary[] = [];
+  let reqTotal = 0;
+  let reqDone = 0;
+
+  for (const slug of slugs) {
+    const lesson = lessonsBySlug[slug];
+    if (!lesson) continue;
+    const summary = getLessonMasterySummary(lesson, learner, questionsById);
+    lessons.push(summary);
+    countsByLevel[summary.level] += 1;
+    reqTotal += summary.requiredBlocksTotal;
+    reqDone += summary.requiredBlocksDone;
+  }
+
+  return {
+    courseCode: course.code,
+    lessons,
+    countsByLevel,
+    completedOrMasteredCount: countsByLevel.completed + countsByLevel.mastered,
+    masteredCount: countsByLevel.mastered,
+    totalLessons: lessons.length,
+    overallPct: reqTotal > 0 ? Math.round((reqDone / reqTotal) * 100) : 0,
+  };
+}

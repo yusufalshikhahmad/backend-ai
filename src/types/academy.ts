@@ -9,9 +9,30 @@ export type CourseStatus =
   | 'mastered'
   | 'locked';
 
+export type LessonMasteryLevel =
+  | 'not_started'
+  | 'opened'
+  | 'studied'
+  | 'practiced'
+  | 'completed'
+  | 'mastered';
+
+export type ContentQualityStatus = 'draft' | 'in_review' | 'approved' | 'published';
+export type ContentTier = 'core' | 'practice' | 'enrichment' | 'reference';
+export type EnvironmentScope = 'simulated' | 'host_command_reference' | 'mixed';
+
 export interface LocalizedText {
   ar: string;
   en: string;
+}
+
+export interface SourceReference {
+  title: LocalizedText;
+  url: string;
+  publisher?: string;
+  verifiedAt?: string;
+  note?: LocalizedText;
+  awaitingVerification?: boolean;
 }
 
 export interface CourseModule {
@@ -43,12 +64,18 @@ export type BlockType =
   | 'callout'
   | 'diagram'
   | 'code'
+  | 'code_trace'
+  | 'interactive_viz'
   | 'prediction'
   | 'terminal_sim'
   | 'quiz'
+  | 'matching'
+  | 'flashcards'
   | 'misconceptions'
   | 'reflection'
   | 'project_link'
+  | 'project_checkpoint'
+  | 'instructor_note'
   | 'source';
 
 export const ALLOWED_BLOCK_TYPES: readonly BlockType[] = [
@@ -57,12 +84,18 @@ export const ALLOWED_BLOCK_TYPES: readonly BlockType[] = [
   'callout',
   'diagram',
   'code',
+  'code_trace',
+  'interactive_viz',
   'prediction',
   'terminal_sim',
   'quiz',
+  'matching',
+  'flashcards',
   'misconceptions',
   'reflection',
   'project_link',
+  'project_checkpoint',
+  'instructor_note',
   'source',
 ];
 
@@ -71,12 +104,47 @@ export type DiagramId =
   | 'env-flow'
   | 'permissions-pipes'
   | 'service-debug'
+  | 'python-toolchain'
+  | 'gpu-cuda-stack'
+  | 'local-ai-infra'
   | 'rag-flow'
   | 'agent-loop';
+
+export type InteractiveVizId =
+  | 'filesystem-explorer'
+  | 'secret-leak-sim'
+  | 'venv-uv-compare'
+  | 'cpu-gpu-device'
+  | 'docker-lifecycle'
+  | 'local-ai-stack';
+
+export const ALLOWED_INTERACTIVE_VIZ_IDS: readonly InteractiveVizId[] = [
+  'filesystem-explorer',
+  'secret-leak-sim',
+  'venv-uv-compare',
+  'cpu-gpu-device',
+  'docker-lifecycle',
+  'local-ai-stack',
+];
+
+export interface CodeTraceLine {
+  code: string;
+  explanation: LocalizedText;
+  stateTag?: string;
+}
+
+export interface FlashcardItem {
+  id: string;
+  front: LocalizedText;
+  back: LocalizedText;
+  tag?: string;
+}
 
 export interface LessonBlock {
   id: string;
   type: BlockType;
+  tier?: ContentTier;
+  environmentScope?: EnvironmentScope;
   title: LocalizedText;
   body?: LocalizedText;
   items?: LocalizedText[];
@@ -84,6 +152,16 @@ export interface LessonBlock {
   code?: string;
   language?: string;
   diagramId?: DiagramId;
+  codeTraceConfig?: {
+    language: string;
+    steps: CodeTraceLine[];
+    summary: LocalizedText;
+  };
+  interactiveVizConfig?: {
+    vizId: InteractiveVizId;
+    goal: LocalizedText;
+  };
+  flashcards?: FlashcardItem[];
   misconceptions?: Array<{
     mistake: LocalizedText;
     correction: LocalizedText;
@@ -110,18 +188,35 @@ export interface LessonBlock {
     milestoneId: string;
     rationale: LocalizedText;
   };
+  projectCheckpointConfig?: {
+    projectSlug: string;
+    milestoneId: string;
+    summary: LocalizedText;
+  };
+  instructorNoteConfig?: {
+    pedagogyGoal: LocalizedText;
+    pacingTip: LocalizedText;
+    commonStumble: LocalizedText;
+  };
 }
 
 export interface Lesson {
+  schemaVersion?: number;
   id: string;
   slug: string;
   courseCode: string;
   courseSlug: string;
+  qualityStatus?: ContentQualityStatus;
+  tier?: ContentTier;
+  environmentScope?: EnvironmentScope;
   title: LocalizedText;
   subtitle: LocalizedText;
   estimatedMinutes: number;
+  prerequisites?: LocalizedText[];
   verifiedSource: boolean;
   sourceRef: LocalizedText;
+  references?: SourceReference[];
+  instructorNote?: LocalizedText;
   blocks: LessonBlock[];
   nextLessonSlug?: string;
   nextLabSlug?: string;
@@ -146,6 +241,7 @@ export interface TerminalExercise {
   id: string;
   courseCode: string;
   lessonSlug: string;
+  environmentScope?: EnvironmentScope;
   title: LocalizedText;
   learningObjective: LocalizedText;
   instructions: LocalizedText[];
@@ -159,22 +255,36 @@ export interface TerminalExercise {
   validationRules: TerminalValidationRules;
 }
 
-export type QuestionType = 'single_choice' | 'multiple_select' | 'ordering' | 'short_answer';
+export type QuestionType =
+  | 'single_choice'
+  | 'multiple_select'
+  | 'ordering'
+  | 'matching'
+  | 'short_answer';
+
+export interface MatchingPair {
+  id: string;
+  left: LocalizedText;
+  right: LocalizedText;
+}
 
 export interface QuizQuestion {
   id: string;
   lessonId: string;
   courseCode: string;
+  qualityStatus?: ContentQualityStatus;
   type: QuestionType;
   assessmentMode?: 'objective' | 'self_rubric';
   difficulty: 'foundational' | 'applied' | 'architectural';
   skillTags: string[];
   sourceRef: string;
+  references?: SourceReference[];
   prompt: LocalizedText;
   options?: LocalizedText[];
-  correctIndices?: number[]; // For single_choice ([idx]) or multiple_select ([i1, i2]) or ordering (target index order)
-  rubricChecklist?: LocalizedText[]; // For short_answer self-rubric (never claimed as automated grading)
-  hints: [LocalizedText, LocalizedText];
+  correctIndices?: number[];
+  matchingPairs?: MatchingPair[];
+  rubricChecklist?: LocalizedText[];
+  hints: LocalizedText[];
   explanation: LocalizedText;
   misconceptionNote: LocalizedText;
 }
@@ -188,6 +298,25 @@ export interface AttemptRecord {
   nextReviewAt: number;
   intervalDays: number;
   isDemo?: boolean;
+}
+
+export interface AttemptHistoryEntry {
+  id: string;
+  questionId: string;
+  correctness: 'correct' | 'partial' | 'incorrect';
+  assessmentMode: 'objective' | 'self_rubric';
+  hintCount: number;
+  timestamp: number;
+  intervalDays: number;
+  isDemo?: boolean;
+}
+
+export interface ReviewSchedulerConfig {
+  incorrectIntervalDays: number;
+  hintAssistedIntervalDays: number;
+  cleanBaseDays: number;
+  maxIntervalDays: number;
+  prioritizeFailed: boolean;
 }
 
 export interface ProjectMilestone {
@@ -204,6 +333,7 @@ export interface ProjectBrief {
   id: string;
   slug: string;
   courseCode: string;
+  qualityStatus?: ContentQualityStatus;
   title: LocalizedText;
   summary: LocalizedText;
   scenario?: LocalizedText;
@@ -213,6 +343,7 @@ export interface ProjectBrief {
   milestones: ProjectMilestone[];
   rubric: LocalizedText[];
   reflectionQuestions?: LocalizedText[];
+  references?: SourceReference[];
 }
 
 export interface ProjectProgress {
@@ -225,11 +356,14 @@ export interface ProjectProgress {
 
 export interface LearnerState {
   schemaVersion: number;
-  completedBlockIds: Record<string, string[]>; // lessonSlug -> blockIds
+  completedBlockIds: Record<string, string[]>;
+  openedLessons: Record<string, number>;
   lastVisitedLessonSlug: string;
   lastVisitedBlockIndex: Record<string, number>;
   reflections: Record<string, string>;
   attempts: Record<string, AttemptRecord>;
+  attemptHistory: AttemptHistoryEntry[];
+  reviewConfig: ReviewSchedulerConfig;
   completedLabs: string[];
   completedExercises: string[];
   projects: Record<string, ProjectProgress>;

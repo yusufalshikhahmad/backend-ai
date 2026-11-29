@@ -1,17 +1,30 @@
 import React, { useState, useEffect } from 'react';
-import { RotateCcw, Info, Sparkles, CheckCircle2, BookOpen, Trash2 } from 'lucide-react';
+import {
+  RotateCcw,
+  Info,
+  Sparkles,
+  CheckCircle2,
+  BookOpen,
+  Trash2,
+  SlidersHorizontal,
+  History,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
 import { QuizCheckpoint } from '../components/QuizCheckpoint';
 import { getDueReviewAttempts } from '../engine/quizGrader';
+import { DEFAULT_REVIEW_CONFIG } from '../engine/reviewEngine';
 
 export const ReviewPage: React.FC = () => {
-  const { lang, navigate, learner, loadDemoReviewItems, clearDemoReviewItems } = useAcademy();
+  const { lang, navigate, learner, loadDemoReviewItems, clearDemoReviewItems, updateReviewConfig } = useAcademy();
   const [mode, setMode] = useState<'queue' | 'bank'>('queue');
+  const [showSettings, setShowSettings] = useState(false);
 
   const allQuestionIds = Object.keys(QUIZ_QUESTIONS);
   const attempts = learner.attempts;
-  const dueAttempts = getDueReviewAttempts(attempts);
+  const dueAttempts = getDueReviewAttempts(attempts, Date.now(), learner.reviewConfig);
   const dueIds = dueAttempts.map((a) => a.questionId).filter((id) => id in QUIZ_QUESTIONS);
   const hasDemoItems = Object.values(attempts).some((a) => a.isDemo);
 
@@ -76,17 +89,121 @@ export const ReviewPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Transparent Heuristic Note */}
+      {/* Transparent Heuristic Note & Configurable Settings Toggle */}
       <div
-        className="flex items-start gap-3 rounded-2xl border p-4 text-xs sm:text-sm"
+        className="space-y-3 rounded-2xl border p-4 text-xs sm:text-sm"
         style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
       >
-        <Info className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--color-info)' }} />
-        <p style={{ color: 'var(--color-text-secondary)' }}>
-          {lang === 'ar'
-            ? 'ملاحظة: خوارزمية التباعد هنا نموذج أولي بسيط (إجابة خاطئة = مراجعة فورية، صحيحة بتلميح = يوم واحد، صحيحة بدون تلميح = 3–14 يوماً) وليست نموذجاً بحثياً معاَيراً بعد.'
-            : 'Note: This uses a transparent starter heuristic (wrong = immediate due, correct with hint = 1 day, clean recall = 3–14 days) rather than a calibrated cognitive model.'}
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-1 items-start gap-3">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--color-info)' }} />
+            <p style={{ color: 'var(--color-text-secondary)' }}>
+              {lang === 'ar'
+                ? `ملاحظة: خوارزمية التباعد نموذج مبدئي شفاف (إجابة خاطئة = ${learner.reviewConfig.incorrectIntervalDays} يوم، صحيحة بتلميح = ${learner.reviewConfig.hintAssistedIntervalDays} يوم، صحيحة بدون تلميح = ${learner.reviewConfig.cleanBaseDays}–${learner.reviewConfig.maxIntervalDays} يوماً).`
+                : `Note: Transparent starter heuristic (wrong = ${learner.reviewConfig.incorrectIntervalDays}d, hint-assisted = ${learner.reviewConfig.hintAssistedIntervalDays}d, clean recall = ${learner.reviewConfig.cleanBaseDays}–${learner.reviewConfig.maxIntervalDays}d) rather than a calibrated cognitive model.`}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-expanded={showSettings}
+            onClick={() => setShowSettings((s) => !s)}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-text-primary)',
+            }}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>{lang === 'ar' ? 'إعدادات الجدول' : 'Schedule Settings'}</span>
+            {showSettings ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+
+        {showSettings && (
+          <div
+            className="grid gap-3 border-t pt-3 sm:grid-cols-2 lg:grid-cols-5"
+            style={{ borderColor: 'var(--color-border)' }}
+          >
+            <label className="space-y-1 text-xs">
+              <span className="block" style={{ color: 'var(--color-text-muted)' }}>
+                {lang === 'ar' ? 'إجابة خاطئة (أيام)' : 'Incorrect (days)'}
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={3}
+                value={learner.reviewConfig.incorrectIntervalDays}
+                onChange={(e) => updateReviewConfig({ incorrectIntervalDays: Number(e.target.value) })}
+                className="ltr-isolate min-h-[38px] w-full rounded-lg border px-2.5 font-mono text-xs"
+                style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="block" style={{ color: 'var(--color-text-muted)' }}>
+                {lang === 'ar' ? 'بتلميح (أيام)' : 'With hint (days)'}
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={7}
+                value={learner.reviewConfig.hintAssistedIntervalDays}
+                onChange={(e) => updateReviewConfig({ hintAssistedIntervalDays: Number(e.target.value) })}
+                className="ltr-isolate min-h-[38px] w-full rounded-lg border px-2.5 font-mono text-xs"
+                style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="block" style={{ color: 'var(--color-text-muted)' }}>
+                {lang === 'ar' ? 'أساس نظيف (أيام)' : 'Clean base (days)'}
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={14}
+                value={learner.reviewConfig.cleanBaseDays}
+                onChange={(e) => updateReviewConfig({ cleanBaseDays: Number(e.target.value) })}
+                className="ltr-isolate min-h-[38px] w-full rounded-lg border px-2.5 font-mono text-xs"
+                style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
+              />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="block" style={{ color: 'var(--color-text-muted)' }}>
+                {lang === 'ar' ? 'الحد الأقصى (أيام)' : 'Max cap (days)'}
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={learner.reviewConfig.maxIntervalDays}
+                onChange={(e) => updateReviewConfig({ maxIntervalDays: Number(e.target.value) })}
+                className="ltr-isolate min-h-[38px] w-full rounded-lg border px-2.5 font-mono text-xs"
+                style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
+              />
+            </label>
+            <div className="flex flex-col justify-between gap-2 text-xs">
+              <label className="flex cursor-pointer items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  checked={learner.reviewConfig.prioritizeFailed}
+                  onChange={(e) => updateReviewConfig({ prioritizeFailed: e.target.checked })}
+                  className="h-4 w-4"
+                />
+                <span style={{ color: 'var(--color-text-primary)' }}>
+                  {lang === 'ar' ? 'تقديم الإجابات الخاطئة' : 'Prioritize failed'}
+                </span>
+              </label>
+              <button
+                type="button"
+                onClick={() => updateReviewConfig(DEFAULT_REVIEW_CONFIG)}
+                className="min-h-[34px] rounded-lg border px-2.5 text-xs font-medium"
+                style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}
+              >
+                {lang === 'ar' ? 'استعادة الافتراضي' : 'Reset defaults'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {mode === 'queue' ? (
@@ -229,6 +346,66 @@ export const ReviewPage: React.FC = () => {
           </div>
 
           <QuizCheckpoint key={`b-${activeBankId}`} question={QUIZ_QUESTIONS[activeBankId]} lang={lang} />
+        </section>
+      )}
+
+      {/* Recent Attempt History */}
+      {learner.attemptHistory.length > 0 && (
+        <section
+          className="rounded-2xl border p-4 sm:p-5"
+          style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
+        >
+          <div className="mb-3 flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
+            <History className="h-4 w-4" style={{ color: 'var(--color-cyan)' }} />
+            <span>{lang === 'ar' ? 'سجل المحاولات الأخيرة' : 'Recent Attempt History'}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-start text-xs">
+              <thead>
+                <tr className="border-b" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-muted)' }}>
+                  <th className="py-2 pe-3 font-semibold">{lang === 'ar' ? 'السؤال' : 'Question'}</th>
+                  <th className="py-2 pe-3 font-semibold">{lang === 'ar' ? 'النتيجة' : 'Result'}</th>
+                  <th className="py-2 pe-3 font-semibold">{lang === 'ar' ? 'التقييم' : 'Mode'}</th>
+                  <th className="py-2 pe-3 font-semibold">{lang === 'ar' ? 'التلميحات' : 'Hints'}</th>
+                  <th className="py-2 pe-3 font-semibold">{lang === 'ar' ? 'المراجعة القادمة' : 'Next Interval'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {learner.attemptHistory.slice(0, 8).map((entry) => {
+                  const q = QUIZ_QUESTIONS[entry.questionId];
+                  return (
+                    <tr key={entry.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--color-border)' }}>
+                      <td className="ltr-isolate py-2 pe-3 font-mono" style={{ color: 'var(--color-text-primary)' }}>
+                        {q ? `${q.courseCode} • ${entry.questionId}` : entry.questionId}
+                      </td>
+                      <td
+                        className="py-2 pe-3 font-semibold"
+                        style={{
+                          color:
+                            entry.correctness === 'correct'
+                              ? 'var(--color-success)'
+                              : entry.correctness === 'partial'
+                                ? 'var(--color-warning)'
+                                : 'var(--color-error)',
+                        }}
+                      >
+                        {entry.correctness}
+                      </td>
+                      <td className="ltr-isolate py-2 pe-3 font-mono" style={{ color: 'var(--color-text-secondary)' }}>
+                        {entry.assessmentMode}
+                      </td>
+                      <td className="ltr-isolate py-2 pe-3 font-mono" style={{ color: 'var(--color-text-secondary)' }}>
+                        {entry.hintCount}
+                      </td>
+                      <td className="ltr-isolate py-2 pe-3 font-mono" style={{ color: 'var(--color-text-muted)' }}>
+                        {entry.intervalDays === 0 ? 'due now' : `${entry.intervalDays}d`}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </main>

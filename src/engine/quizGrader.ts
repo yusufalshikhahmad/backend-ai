@@ -1,9 +1,13 @@
-import { AttemptRecord, QuizQuestion } from '../types/academy';
+import { QuizQuestion } from '../types/academy';
+import { computeNextAttempt, getDueReviewAttempts } from './reviewEngine';
+
+export { computeNextAttempt, getDueReviewAttempts };
 
 export interface GradeSubmissionInput {
   selectedSingle: number | null;
   selectedMulti: number[];
   orderIndices: number[];
+  matchingAnswers?: Record<string, string>; // leftPairId -> rightPairId
   rubricChecked: number[];
 }
 
@@ -38,6 +42,19 @@ export function gradeQuestionAttempt(
     return { correctness, assessmentMode: 'objective' };
   }
 
+  if (question.type === 'matching') {
+    const pairs = question.matchingPairs ?? [];
+    const answers = input.matchingAnswers ?? {};
+    const matchedCorrect = pairs.filter((pair) => answers[pair.id] === pair.id).length;
+    let correctness: 'correct' | 'partial' | 'incorrect' = 'incorrect';
+    if (pairs.length > 0 && matchedCorrect === pairs.length) {
+      correctness = 'correct';
+    } else if (pairs.length > 0 && matchedCorrect >= Math.ceil(pairs.length / 2)) {
+      correctness = 'partial';
+    }
+    return { correctness, assessmentMode: 'objective' };
+  }
+
   // short_answer uses self-assessment rubric ONLY (never automated grading)
   const totalRubric = question.rubricChecklist?.length ?? 1;
   let correctness: 'correct' | 'partial' | 'incorrect' = 'incorrect';
@@ -45,41 +62,4 @@ export function gradeQuestionAttempt(
   else if (input.rubricChecked.length >= 1) correctness = 'partial';
 
   return { correctness, assessmentMode: 'self_rubric' };
-}
-
-/**
- * Starter heuristic spaced-review scheduler (transparently labeled in UI, not claimed as scientific).
- */
-export function computeNextAttempt(
-  questionId: string,
-  correctness: 'correct' | 'partial' | 'incorrect',
-  hintCount: number,
-  prev?: AttemptRecord,
-  assessmentMode: 'objective' | 'self_rubric' = 'objective',
-  now: number = Date.now()
-): AttemptRecord {
-  let intervalDays = 1;
-  if (correctness === 'correct' && hintCount === 0) {
-    intervalDays = prev ? Math.min(14, Math.max(2, prev.intervalDays * 2)) : 3;
-  } else if (correctness === 'correct') {
-    intervalDays = 1;
-  } else {
-    intervalDays = 0; // Due immediately for review
-  }
-  return {
-    questionId,
-    correctness,
-    assessmentMode,
-    hintCount,
-    timestamp: now,
-    intervalDays,
-    nextReviewAt: now + intervalDays * 24 * 60 * 60 * 1000,
-    isDemo: false,
-  };
-}
-
-export function getDueReviewAttempts(attempts: Record<string, AttemptRecord>, now: number = Date.now()): AttemptRecord[] {
-  return Object.values(attempts)
-    .filter((a) => a.nextReviewAt <= now)
-    .sort((a, b) => a.nextReviewAt - b.nextReviewAt);
 }

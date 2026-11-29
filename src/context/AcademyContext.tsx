@@ -1,12 +1,21 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { Language, ThemeMode, LearnerState, AttemptRecord, ProjectProgress } from '../types/academy';
+import {
+  Language,
+  ThemeMode,
+  LearnerState,
+  AttemptRecord,
+  ProjectProgress,
+  ReviewSchedulerConfig,
+} from '../types/academy';
 import {
   DEFAULT_LEARNER_STATE,
   loadLearnerState,
   saveLearnerState,
   clearLearnerState,
   computeNextAttempt,
+  createAttemptHistoryEntry,
 } from '../state/learnerStore';
+import { sanitizeReviewConfig } from '../engine/reviewEngine';
 import { AIB100_LAB_EXERCISES_ORDER } from '../data/terminalExercises';
 
 interface AcademyContextValue {
@@ -21,6 +30,7 @@ interface AcademyContextValue {
   route: string;
   navigate: (to: string) => void;
   learner: LearnerState;
+  markLessonOpened: (lessonSlug: string) => void;
   markBlockCompleted: (lessonSlug: string, blockId: string) => void;
   setLastLessonBlock: (lessonSlug: string, index: number) => void;
   recordAttempt: (
@@ -29,6 +39,7 @@ interface AcademyContextValue {
     hintCount: number,
     assessmentMode?: 'objective' | 'self_rubric'
   ) => AttemptRecord;
+  updateReviewConfig: (partial: Partial<ReviewSchedulerConfig>) => void;
   markLabCompleted: (labSlug: string) => void;
   markExerciseCompleted: (exerciseId: string) => void;
   saveReflection: (lessonSlug: string, text: string) => void;
@@ -132,6 +143,8 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       document.title = lang === 'ar' ? `لوحة التعلم | ${base}` : `Dashboard | ${base}`;
     } else if (route.startsWith('/profile')) {
       document.title = lang === 'ar' ? `الإعدادات | ${base}` : `Settings | ${base}`;
+    } else if (route.startsWith('/author')) {
+      document.title = lang === 'ar' ? `استوديو التأليف والمعاينة | ${base}` : `Author & Preview Studio | ${base}`;
     }
   }, [route, lang]);
 
@@ -153,15 +166,37 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   }, []);
 
-  const markBlockCompleted = useCallback((lessonSlug: string, blockId: string) => {
+  const markLessonOpened = useCallback((lessonSlug: string) => {
     updateLearner((prev) => {
-      const existing = prev.completedBlockIds[lessonSlug] ?? [];
-      if (existing.includes(blockId)) {
-        return { ...prev, lastVisitedLessonSlug: lessonSlug };
+      if (prev.openedLessons[lessonSlug] && prev.lastVisitedLessonSlug === lessonSlug) {
+        return prev;
       }
       return {
         ...prev,
         lastVisitedLessonSlug: lessonSlug,
+        openedLessons: {
+          ...prev.openedLessons,
+          [lessonSlug]: prev.openedLessons[lessonSlug] ?? Date.now(),
+        },
+      };
+    });
+  }, [updateLearner]);
+
+  const markBlockCompleted = useCallback((lessonSlug: string, blockId: string) => {
+    updateLearner((prev) => {
+      const existing = prev.completedBlockIds[lessonSlug] ?? [];
+      const openedAt = prev.openedLessons[lessonSlug] ?? Date.now();
+      if (existing.includes(blockId)) {
+        return {
+          ...prev,
+          lastVisitedLessonSlug: lessonSlug,
+          openedLessons: { ...prev.openedLessons, [lessonSlug]: openedAt },
+        };
+      }
+      return {
+        ...prev,
+        lastVisitedLessonSlug: lessonSlug,
+        openedLessons: { ...prev.openedLessons, [lessonSlug]: openedAt },
         completedBlockIds: {
           ...prev.completedBlockIds,
           [lessonSlug]: [...existing, blockId],
@@ -174,6 +209,10 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     updateLearner((prev) => ({
       ...prev,
       lastVisitedLessonSlug: lessonSlug,
+      openedLessons: {
+        ...prev.openedLessons,
+        [lessonSlug]: prev.openedLessons[lessonSlug] ?? Date.now(),
+      },
       lastVisitedBlockIndex: {
         ...prev.lastVisitedBlockIndex,
         [lessonSlug]: index,
@@ -194,17 +233,28 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         correctness,
         hintCount,
         prev.attempts[questionId],
-        assessmentMode
+        assessmentMode,
+        Date.now(),
+        prev.reviewConfig
       );
+      const historyEntry = createAttemptHistoryEntry(created);
       return {
         ...prev,
         attempts: {
           ...prev.attempts,
           [questionId]: created,
         },
+        attemptHistory: [historyEntry, ...prev.attemptHistory].slice(0, 100),
       };
     });
     return created;
+  }, [updateLearner]);
+
+  const updateReviewConfig = useCallback((partial: Partial<ReviewSchedulerConfig>) => {
+    updateLearner((prev) => ({
+      ...prev,
+      reviewConfig: sanitizeReviewConfig({ ...prev.reviewConfig, ...partial }),
+    }));
   }, [updateLearner]);
 
   const markLabCompleted = useCallback((labSlug: string) => {
@@ -330,9 +380,11 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         route,
         navigate,
         learner,
+        markLessonOpened,
         markBlockCompleted,
         setLastLessonBlock,
         recordAttempt,
+        updateReviewConfig,
         markLabCompleted,
         markExerciseCompleted,
         saveReflection,

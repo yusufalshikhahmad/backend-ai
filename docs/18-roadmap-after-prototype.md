@@ -36,17 +36,16 @@ This plan replaces the original linear Stage 0–10 roadmap with milestones base
 **Deliverable:** complete interactive AIB-100 module ready for PDF cross-check and Stage 4 pilot.
 **Gate:** automated content validation green; build/test/E2E green; PDF page/section cross-check awaits official PDF file upload.
 
-## Stage 3 — Learning engine MVP (NEXT)
+## Stage 3 — Learning engine MVP (DONE — Prototype 0.3)
 **Goal:** turn lesson data into a reusable platform rather than page-specific experiences.
-- Versioned lesson-block schema and renderer.
-- Generic quiz engine (single, multiple, ordering; short answer self-review clearly labelled).
-- Hint/attempt records; feedback and mastery evidence.
-- Progress events and course/lesson status model.
-- Review queue rules and explicit demo mode.
-- Dashboard: continue, next action, review due, project; all computed from actual learner state.
-- Content author preview and schema lint.
-**Deliverable:** one complete course engine and authoring workflow.
-**Gate:** add a new lesson/quiz through data only; no page code changes; test all block types and migrations.
+- Versioned lesson-block schema (`schemaVersion: 2`) and data-driven renderer (`LessonBlockRenderer` supporting 18 block types including `code_trace`, `interactive_viz`, `flashcards`, `matching`, `instructor_note`, collapsible `enrichment`).
+- Generic quiz engine (`single_choice`, `multiple_select`, `ordering`, `matching`; `short_answer` self-review clearly labelled `self_rubric`).
+- 3-tier progressive hints (`hintEngine.ts`), attempt history & 5-tier mastery engine (`masteryEngine.ts`).
+- `localStorage` state migration (`schemaVersion: 3`) with `openedLessons`, `attemptHistory`, and configurable `reviewConfig`.
+- Configurable spaced-review scheduler (`reviewEngine.ts` + `/review` settings panel) and explicit demo mode.
+- Expanded `AIB-100` to 6 approved lessons with verified primary `https://` docs references, plus `/author` Content Audit & Live JSON Draft Preview Studio.
+**Deliverable:** reusable course engine, 6-lesson AIB-100 track, and authoring workflow.
+**Gate:** add a new lesson/quiz through data only (`validateSingleLessonDraft`); all block types, grading, mastery tiers, and migrations unit-tested and browser-verified.
 
 ## Stage 4 — Pilot UX, accessibility & reliability
 **Goal:** validate that students actually learn with the interactions.

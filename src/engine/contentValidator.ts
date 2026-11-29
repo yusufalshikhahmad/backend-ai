@@ -1,5 +1,8 @@
 import {
   ALLOWED_BLOCK_TYPES,
+  ALLOWED_INTERACTIVE_VIZ_IDS,
+  ContentQualityStatus,
+  ContentTier,
   Course,
   Lesson,
   ProjectBrief,
@@ -16,7 +19,8 @@ export interface ContentValidationIssue {
     | 'invalid_reference'
     | 'unsupported_block'
     | 'prerequisite_graph'
-    | 'missing_source';
+    | 'missing_source'
+    | 'schema_version';
   code: string;
   message: string;
 }
@@ -32,13 +36,228 @@ export interface ContentBundle {
 
 export const DEFAULT_LAB_SLUGS = ['linux-aib100', 'rag-playground', 'agent-loop'];
 
+const ALLOWED_QUALITY_STATUSES: ReadonlySet<ContentQualityStatus> = new Set([
+  'draft',
+  'in_review',
+  'approved',
+  'published',
+]);
+
+const ALLOWED_TIERS: ReadonlySet<ContentTier> = new Set([
+  'core',
+  'practice',
+  'enrichment',
+  'reference',
+]);
+
 function hasBothLanguages(t?: { ar?: string; en?: string }): boolean {
   return Boolean(t && t.ar?.trim() && t.en?.trim());
 }
 
+function isValidHttpsUrl(raw: string): boolean {
+  return /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(raw.trim());
+}
+
+function validateLessonBlocks(
+  lesson: Lesson,
+  bundle: Pick<ContentBundle, 'questionsById' | 'exercisesById' | 'projects'>,
+  blockIds: Set<string>,
+  issues: ContentValidationIssue[]
+): void {
+  for (const blk of lesson.blocks) {
+    const scopedBlockKey = `${lesson.slug}:${blk.id}`;
+    if (blockIds.has(blk.id)) {
+      issues.push({
+        severity: 'error',
+        category: 'duplicate_id',
+        code: scopedBlockKey,
+        message: `Duplicate block id ${blk.id} (found in ${lesson.slug})`,
+      });
+    }
+    blockIds.add(blk.id);
+
+    if (!ALLOWED_BLOCK_TYPES.includes(blk.type)) {
+      issues.push({
+        severity: 'error',
+        category: 'unsupported_block',
+        code: scopedBlockKey,
+        message: `Unsupported block type "${blk.type}" in ${lesson.slug}`,
+      });
+    }
+
+    if (blk.tier && !ALLOWED_TIERS.has(blk.tier)) {
+      issues.push({
+        severity: 'error',
+        category: 'schema_version',
+        code: scopedBlockKey,
+        message: `Invalid block tier "${blk.tier}" in ${lesson.slug}`,
+      });
+    }
+
+    if (!hasBothLanguages(blk.title)) {
+      issues.push({
+        severity: 'error',
+        category: 'missing_translation',
+        code: scopedBlockKey,
+        message: `Block ${scopedBlockKey} missing bilingual title`,
+      });
+    }
+    if (blk.body && !hasBothLanguages(blk.body)) {
+      issues.push({
+        severity: 'error',
+        category: 'missing_translation',
+        code: scopedBlockKey,
+        message: `Block ${scopedBlockKey} has partial body translation`,
+      });
+    }
+
+    if (blk.type === 'quiz' || blk.type === 'matching') {
+      if (!blk.quizQuestionId || !bundle.questionsById[blk.quizQuestionId]) {
+        issues.push({
+          severity: 'error',
+          category: 'invalid_reference',
+          code: scopedBlockKey,
+          message: `Assessment block ${scopedBlockKey} references missing question ${blk.quizQuestionId}`,
+        });
+      } else if (blk.type === 'matching' && bundle.questionsById[blk.quizQuestionId].type !== 'matching') {
+        issues.push({
+          severity: 'error',
+          category: 'invalid_reference',
+          code: scopedBlockKey,
+          message: `Matching block ${scopedBlockKey} must reference a question of type 'matching'`,
+        });
+      }
+    }
+
+    if (blk.type === 'terminal_sim') {
+      if (blk.terminalConfig?.exerciseId && !bundle.exercisesById[blk.terminalConfig.exerciseId]) {
+        issues.push({
+          severity: 'error',
+          category: 'invalid_reference',
+          code: scopedBlockKey,
+          message: `Terminal block ${scopedBlockKey} references missing exercise ${blk.terminalConfig.exerciseId}`,
+        });
+      }
+      if (!blk.terminalConfig?.hints || blk.terminalConfig.hints.length === 0) {
+        issues.push({
+          severity: 'error',
+          category: 'missing_pedagogy',
+          code: scopedBlockKey,
+          message: `Terminal block ${scopedBlockKey} missing progressive hints`,
+        });
+      }
+    }
+
+    if (blk.type === 'prediction') {
+      const pc = blk.predictionConfig;
+      if (!pc || !hasBothLanguages(pc.prompt) || !hasBothLanguages(pc.hint) || !hasBothLanguages(pc.explanation)) {
+        issues.push({
+          severity: 'error',
+          category: 'missing_pedagogy',
+          code: scopedBlockKey,
+          message: `Prediction block ${scopedBlockKey} missing prompt, hint, or explanation`,
+        });
+      }
+    }
+
+    if (blk.type === 'code_trace') {
+      const cfg = blk.codeTraceConfig;
+      if (!cfg || !Array.isArray(cfg.steps) || cfg.steps.length === 0 || !hasBothLanguages(cfg.summary)) {
+        issues.push({
+          severity: 'error',
+          category: 'missing_pedagogy',
+          code: scopedBlockKey,
+          message: `CodeTrace block ${scopedBlockKey} missing steps or bilingual summary`,
+        });
+      } else if (cfg.steps.some((s) => !s.code?.trim() || !hasBothLanguages(s.explanation))) {
+        issues.push({
+          severity: 'error',
+          category: 'missing_translation',
+          code: scopedBlockKey,
+          message: `CodeTrace block ${scopedBlockKey} has step missing code or bilingual explanation`,
+        });
+      }
+    }
+
+    if (blk.type === 'interactive_viz') {
+      const viz = blk.interactiveVizConfig;
+      if (!viz || !ALLOWED_INTERACTIVE_VIZ_IDS.includes(viz.vizId) || !hasBothLanguages(viz.goal)) {
+        issues.push({
+          severity: 'error',
+          category: 'unsupported_block',
+          code: scopedBlockKey,
+          message: `InteractiveViz block ${scopedBlockKey} invalid vizId or missing bilingual goal`,
+        });
+      }
+    }
+
+    if (blk.type === 'flashcards') {
+      if (!blk.flashcards || blk.flashcards.length === 0) {
+        issues.push({
+          severity: 'error',
+          category: 'missing_pedagogy',
+          code: scopedBlockKey,
+          message: `Flashcards block ${scopedBlockKey} must define at least 1 card`,
+        });
+      } else if (blk.flashcards.some((c) => !hasBothLanguages(c.front) || !hasBothLanguages(c.back))) {
+        issues.push({
+          severity: 'error',
+          category: 'missing_translation',
+          code: scopedBlockKey,
+          message: `Flashcards block ${scopedBlockKey} has card missing bilingual front/back`,
+        });
+      }
+    }
+
+    if (blk.type === 'instructor_note') {
+      const inc = blk.instructorNoteConfig;
+      if (!inc || !hasBothLanguages(inc.pedagogyGoal) || !hasBothLanguages(inc.pacingTip) || !hasBothLanguages(inc.commonStumble)) {
+        issues.push({
+          severity: 'error',
+          category: 'missing_pedagogy',
+          code: scopedBlockKey,
+          message: `InstructorNote block ${scopedBlockKey} missing pedagogyGoal, pacingTip, or commonStumble`,
+        });
+      }
+    }
+
+    if (blk.type === 'project_link' && blk.projectLinkConfig) {
+      const proj = bundle.projects.find((p) => p.slug === blk.projectLinkConfig!.projectSlug);
+      if (!proj) {
+        issues.push({
+          severity: 'error',
+          category: 'invalid_reference',
+          code: scopedBlockKey,
+          message: `Project link ${scopedBlockKey} references missing project ${blk.projectLinkConfig.projectSlug}`,
+        });
+      } else if (!proj.milestones.some((m) => m.id === blk.projectLinkConfig!.milestoneId)) {
+        issues.push({
+          severity: 'error',
+          category: 'invalid_reference',
+          code: scopedBlockKey,
+          message: `Project link ${scopedBlockKey} references missing milestone ${blk.projectLinkConfig.milestoneId}`,
+        });
+      }
+    }
+
+    if (blk.type === 'project_checkpoint') {
+      const pcc = blk.projectCheckpointConfig;
+      const proj = pcc ? bundle.projects.find((p) => p.slug === pcc.projectSlug) : undefined;
+      if (!pcc || !proj || !proj.milestones.some((m) => m.id === pcc.milestoneId) || !hasBothLanguages(pcc.summary)) {
+        issues.push({
+          severity: 'error',
+          category: 'invalid_reference',
+          code: scopedBlockKey,
+          message: `Project checkpoint ${scopedBlockKey} references missing project/milestone or lacks bilingual summary`,
+        });
+      }
+    }
+  }
+}
+
 /**
- * Comprehensive Stage 2 content validation engine checking duplicates, translations,
- * pedagogical fields, references, block types, prerequisite graph, and source metadata.
+ * Comprehensive Stage 3 content validation engine checking schemaVersion, qualityStatus,
+ * duplicates, translations, pedagogical fields, references, block types, prerequisite graph, and primary URLs.
  */
 export function validateContentBundle(bundle: ContentBundle): ContentValidationIssue[] {
   const issues: ContentValidationIssue[] = [];
@@ -124,7 +343,6 @@ export function validateContentBundle(bundle: ContentBundle): ContentValidationI
     }
   }
 
-  // Prerequisite reference + cycle check
   for (const c of bundle.courses) {
     for (const req of [...c.prerequisitesRequired, ...c.prerequisitesRecommended]) {
       if (!courseCodes.has(req)) {
@@ -221,6 +439,31 @@ export function validateContentBundle(bundle: ContentBundle): ContentValidationI
     }
     lessonSlugs.add(lesson.slug);
 
+    if ((lesson.schemaVersion ?? 1) < 2) {
+      issues.push({
+        severity: 'warning',
+        category: 'schema_version',
+        code: lesson.slug,
+        message: `Lesson ${lesson.slug} uses legacy schemaVersion (${lesson.schemaVersion ?? 1}); upgrade to v2`,
+      });
+    }
+    if (lesson.qualityStatus && !ALLOWED_QUALITY_STATUSES.has(lesson.qualityStatus)) {
+      issues.push({
+        severity: 'error',
+        category: 'schema_version',
+        code: lesson.slug,
+        message: `Lesson ${lesson.slug} has invalid qualityStatus: ${lesson.qualityStatus}`,
+      });
+    }
+    if (lesson.tier && !ALLOWED_TIERS.has(lesson.tier)) {
+      issues.push({
+        severity: 'error',
+        category: 'schema_version',
+        code: lesson.slug,
+        message: `Lesson ${lesson.slug} has invalid tier: ${lesson.tier}`,
+      });
+    }
+
     if (!courseCodes.has(lesson.courseCode) || !courseSlugs.has(lesson.courseSlug)) {
       issues.push({
         severity: 'error',
@@ -245,6 +488,27 @@ export function validateContentBundle(bundle: ContentBundle): ContentValidationI
         message: `Lesson ${lesson.slug} missing bilingual sourceRef`,
       });
     }
+
+    if (lesson.references) {
+      for (const ref of lesson.references) {
+        if (!hasBothLanguages(ref.title) || !isValidHttpsUrl(ref.url)) {
+          issues.push({
+            severity: 'error',
+            category: 'missing_source',
+            code: lesson.slug,
+            message: `Lesson ${lesson.slug} has invalid primary source reference URL (${ref.url}) or missing bilingual title`,
+          });
+        }
+      }
+    } else if (lesson.qualityStatus === 'approved' || lesson.qualityStatus === 'published') {
+      issues.push({
+        severity: 'warning',
+        category: 'missing_source',
+        code: lesson.slug,
+        message: `Approved/Published lesson ${lesson.slug} should include structured primary documentation references[]`,
+      });
+    }
+
     if (lesson.nextLessonSlug && !bundle.lessonsBySlug[lesson.nextLessonSlug]) {
       issues.push({
         severity: 'error',
@@ -262,101 +526,7 @@ export function validateContentBundle(bundle: ContentBundle): ContentValidationI
       });
     }
 
-    for (const blk of lesson.blocks) {
-      const scopedBlockKey = `${lesson.slug}:${blk.id}`;
-      if (blockIds.has(blk.id)) {
-        issues.push({
-          severity: 'error',
-          category: 'duplicate_id',
-          code: scopedBlockKey,
-          message: `Duplicate block id ${blk.id} (found in ${lesson.slug})`,
-        });
-      }
-      blockIds.add(blk.id);
-
-      if (!ALLOWED_BLOCK_TYPES.includes(blk.type)) {
-        issues.push({
-          severity: 'error',
-          category: 'unsupported_block',
-          code: scopedBlockKey,
-          message: `Unsupported block type "${blk.type}" in ${lesson.slug}`,
-        });
-      }
-
-      if (!hasBothLanguages(blk.title)) {
-        issues.push({
-          severity: 'error',
-          category: 'missing_translation',
-          code: scopedBlockKey,
-          message: `Block ${scopedBlockKey} missing bilingual title`,
-        });
-      }
-      if (blk.body && !hasBothLanguages(blk.body)) {
-        issues.push({
-          severity: 'error',
-          category: 'missing_translation',
-          code: scopedBlockKey,
-          message: `Block ${scopedBlockKey} has partial body translation`,
-        });
-      }
-      if (blk.type === 'quiz') {
-        if (!blk.quizQuestionId || !bundle.questionsById[blk.quizQuestionId]) {
-          issues.push({
-            severity: 'error',
-            category: 'invalid_reference',
-            code: scopedBlockKey,
-            message: `Quiz block ${scopedBlockKey} references missing question ${blk.quizQuestionId}`,
-          });
-        }
-      }
-      if (blk.type === 'terminal_sim') {
-        if (blk.terminalConfig?.exerciseId && !bundle.exercisesById[blk.terminalConfig.exerciseId]) {
-          issues.push({
-            severity: 'error',
-            category: 'invalid_reference',
-            code: scopedBlockKey,
-            message: `Terminal block ${scopedBlockKey} references missing exercise ${blk.terminalConfig.exerciseId}`,
-          });
-        }
-        if (!blk.terminalConfig?.hints || blk.terminalConfig.hints.length === 0) {
-          issues.push({
-            severity: 'error',
-            category: 'missing_pedagogy',
-            code: scopedBlockKey,
-            message: `Terminal block ${scopedBlockKey} missing progressive hints`,
-          });
-        }
-      }
-      if (blk.type === 'prediction') {
-        const pc = blk.predictionConfig;
-        if (!pc || !hasBothLanguages(pc.prompt) || !hasBothLanguages(pc.hint) || !hasBothLanguages(pc.explanation)) {
-          issues.push({
-            severity: 'error',
-            category: 'missing_pedagogy',
-            code: scopedBlockKey,
-            message: `Prediction block ${scopedBlockKey} missing prompt, hint, or explanation`,
-          });
-        }
-      }
-      if (blk.type === 'project_link' && blk.projectLinkConfig) {
-        const proj = bundle.projects.find((p) => p.slug === blk.projectLinkConfig!.projectSlug);
-        if (!proj) {
-          issues.push({
-            severity: 'error',
-            category: 'invalid_reference',
-            code: scopedBlockKey,
-            message: `Project link ${scopedBlockKey} references missing project ${blk.projectLinkConfig.projectSlug}`,
-          });
-        } else if (!proj.milestones.some((m) => m.id === blk.projectLinkConfig!.milestoneId)) {
-          issues.push({
-            severity: 'error',
-            category: 'invalid_reference',
-            code: scopedBlockKey,
-            message: `Project link ${scopedBlockKey} references missing milestone ${blk.projectLinkConfig.milestoneId}`,
-          });
-        }
-      }
-    }
+    validateLessonBlocks(lesson, bundle, blockIds, issues);
   }
 
   // Exercises check
@@ -403,12 +573,30 @@ export function validateContentBundle(bundle: ContentBundle): ContentValidationI
     if (!hasBothLanguages(q.prompt) || !hasBothLanguages(q.explanation) || !hasBothLanguages(q.misconceptionNote)) {
       issues.push({ severity: 'error', category: 'missing_translation', code: q.id, message: `Question ${q.id} missing bilingual prompt, explanation, or misconceptionNote` });
     }
-    if (!hasBothLanguages(q.hints[0]) || !hasBothLanguages(q.hints[1])) {
-      issues.push({ severity: 'error', category: 'missing_pedagogy', code: q.id, message: `Question ${q.id} missing bilingual progressive hints` });
+    if (!q.hints || q.hints.length < 2 || q.hints.some((h) => !hasBothLanguages(h))) {
+      issues.push({ severity: 'error', category: 'missing_pedagogy', code: q.id, message: `Question ${q.id} requires at least 2 complete bilingual progressive hints` });
+    } else if (q.hints.length < 3 && (q.qualityStatus === 'approved' || q.qualityStatus === 'published')) {
+      issues.push({ severity: 'warning', category: 'missing_pedagogy', code: q.id, message: `Approved question ${q.id} should include 3-tier progressive hints` });
     }
+
     if (q.type === 'short_answer') {
       if (!q.rubricChecklist || q.rubricChecklist.length === 0 || q.rubricChecklist.some((r) => !hasBothLanguages(r))) {
         issues.push({ severity: 'error', category: 'missing_pedagogy', code: q.id, message: `Short-answer question ${q.id} missing bilingual rubricChecklist` });
+      }
+    } else if (q.type === 'matching') {
+      if (!q.matchingPairs || q.matchingPairs.length < 2) {
+        issues.push({ severity: 'error', category: 'missing_pedagogy', code: q.id, message: `Matching question ${q.id} requires at least 2 pairs` });
+      } else {
+        const pairIds = new Set<string>();
+        for (const pair of q.matchingPairs) {
+          if (pairIds.has(pair.id)) {
+            issues.push({ severity: 'error', category: 'duplicate_id', code: q.id, message: `Duplicate matching pair id ${pair.id} in ${q.id}` });
+          }
+          pairIds.add(pair.id);
+          if (!hasBothLanguages(pair.left) || !hasBothLanguages(pair.right)) {
+            issues.push({ severity: 'error', category: 'missing_translation', code: q.id, message: `Matching pair ${pair.id} in ${q.id} missing bilingual left/right text` });
+          }
+        }
       }
     } else {
       if (!q.options || q.options.length < 2 || q.options.some((o) => !hasBothLanguages(o))) {
@@ -420,5 +608,51 @@ export function validateContentBundle(bundle: ContentBundle): ContentValidationI
     }
   }
 
+  return issues;
+}
+
+/**
+ * Validates an authored draft lesson JSON object in isolation for Author Preview Studio.
+ */
+export function validateSingleLessonDraft(
+  lesson: Lesson,
+  existingContext: Pick<ContentBundle, 'courses' | 'questionsById' | 'exercisesById' | 'projects'>
+): ContentValidationIssue[] {
+  const issues: ContentValidationIssue[] = [];
+  if (!lesson || typeof lesson !== 'object' || !lesson.slug || !Array.isArray(lesson.blocks)) {
+    return [
+      {
+        severity: 'error',
+        category: 'schema_version',
+        code: 'draft',
+        message: 'Draft must be a valid Lesson JSON object with slug and blocks[]',
+      },
+    ];
+  }
+  if ((lesson.schemaVersion ?? 1) < 2) {
+    issues.push({
+      severity: 'warning',
+      category: 'schema_version',
+      code: lesson.slug,
+      message: 'schemaVersion < 2 (recommended: schemaVersion: 2)',
+    });
+  }
+  if (!hasBothLanguages(lesson.title) || !hasBothLanguages(lesson.subtitle)) {
+    issues.push({
+      severity: 'error',
+      category: 'missing_translation',
+      code: lesson.slug,
+      message: 'Missing bilingual title or subtitle',
+    });
+  }
+  if (!hasBothLanguages(lesson.sourceRef)) {
+    issues.push({
+      severity: 'error',
+      category: 'missing_source',
+      code: lesson.slug,
+      message: 'Missing bilingual sourceRef',
+    });
+  }
+  validateLessonBlocks(lesson, existingContext, new Set(), issues);
   return issues;
 }

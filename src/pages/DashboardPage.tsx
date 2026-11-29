@@ -12,10 +12,12 @@ import {
   getAib100ProgressSummary,
   isLessonCompleted,
 } from '../engine/projectEvidence';
+import { getCourseMasterySummary, getLessonMasterySummary } from '../engine/masteryEngine';
 
 export const DashboardPage: React.FC = () => {
   const { lang, navigate, learner } = useAcademy();
   const aibSummary = getAib100ProgressSummary(learner, LESSONS);
+  const courseMastery = getCourseMasterySummary(COURSES[0], learner, LESSONS, QUIZ_QUESTIONS);
   const activeLesson = LESSONS[aibSummary.activeLessonSlug] ?? LESSONS['aib-100-linux-files-terminal'];
 
   const aibObjectiveQuestions = Object.values(QUIZ_QUESTIONS).filter(
@@ -27,7 +29,7 @@ export const DashboardPage: React.FC = () => {
   }).length;
 
   const attemptList = Object.values(learner.attempts);
-  const dueList = getDueReviewAttempts(learner.attempts);
+  const dueList = getDueReviewAttempts(learner.attempts, Date.now(), learner.reviewConfig);
   const project = PROJECTS[0];
   const projectReadiness = evaluateProjectReadiness(project, learner, LESSONS);
 
@@ -73,9 +75,16 @@ export const DashboardPage: React.FC = () => {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="ltr-isolate rounded-lg px-2.5 py-1 font-mono text-xs font-bold" style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-cyan)' }}>
-              AIB-100 • {lang === 'ar' ? 'الفصل الأول (٤ دروس)' : 'Semester 1 (4 Lessons)'}
+              AIB-100 • {lang === 'ar' ? `الفصل الأول (${aibSummary.totalLessons} دروس)` : `Semester 1 (${aibSummary.totalLessons} Lessons)`}
             </span>
-            <StatusBadge status={getCourseStatus(COURSES[0], learner)} lang={lang} />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="ltr-isolate rounded-full border px-2.5 py-0.5 font-mono text-[11px]" style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}>
+                {lang === 'ar'
+                  ? `متقن: ${courseMastery.masteredCount}/${courseMastery.totalLessons}`
+                  : `Mastered: ${courseMastery.masteredCount}/${courseMastery.totalLessons}`}
+              </span>
+              <StatusBadge status={getCourseStatus(COURSES[0], learner)} lang={lang} />
+            </div>
           </div>
 
           <h2 className="mt-4 text-xl font-bold sm:text-2xl" style={{ color: 'var(--color-text-primary)' }}>
@@ -102,12 +111,13 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Per-Lesson Quick Switcher Pills */}
+          {/* Per-Lesson Quick Switcher Pills (all 6 lessons + mastery indicator) */}
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {AIB100_LESSON_SLUGS_ORDER.map((lSlug, idx) => {
               const l = LESSONS[lSlug];
               if (!l) return null;
               const done = isLessonCompleted(l, learner);
+              const lessonMastery = getLessonMasterySummary(l, learner, QUIZ_QUESTIONS);
               const isActive = lSlug === activeLesson.slug;
               return (
                 <button
@@ -123,6 +133,9 @@ export const DashboardPage: React.FC = () => {
                 >
                   <span className="min-w-0 flex-1 truncate font-medium">
                     {idx + 1}. {l.title[lang]}
+                  </span>
+                  <span className="ltr-isolate shrink-0 font-mono text-[10px]" style={{ color: 'var(--color-text-muted)' }}>
+                    {lessonMastery.level !== 'not_started' ? lessonMastery.level : ''}
                   </span>
                   <CheckCircle2
                     className="h-4 w-4 shrink-0"

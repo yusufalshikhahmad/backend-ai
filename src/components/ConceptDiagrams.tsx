@@ -246,6 +246,129 @@ export const ConceptDiagram: React.FC<ConceptDiagramProps> = ({ id, lang }) => {
     );
   }
 
+  if (id === 'python-toolchain') {
+    return (
+      <figure
+        className="rounded-2xl border p-4 sm:p-5"
+        style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+      >
+        <div className="ltr-isolate overflow-x-auto">
+          <svg
+            viewBox="0 0 680 180"
+            className="mx-auto w-full max-w-[660px]"
+            role="img"
+            aria-label={lang === 'ar' ? 'مخطط مقارنة بايثون النظامي والبيئة المعزولة و uv' : 'Python isolation diagram: system python vs venv and uv'}
+          >
+            <rect x="16" y="34" width="185" height="96" rx="12" fill="var(--color-surface-1)" stroke="var(--color-error)" />
+            <text x="108" y="60" textAnchor="middle" fill="var(--color-error)" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">System Python</text>
+            <text x="108" y="82" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11">/usr/bin/python3</text>
+            <text x="108" y="102" textAnchor="middle" fill="var(--color-text-muted)" fontSize="10">Shared by OS tools (Risky!)</text>
+
+            <rect x="242" y="34" width="190" height="96" rx="12" fill="var(--color-surface-1)" stroke="var(--color-blue)" />
+            <text x="337" y="60" textAnchor="middle" fill="var(--color-blue)" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">.venv (venv + pip)</text>
+            <text x="337" y="82" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11">Isolated site-packages</text>
+            <text x="337" y="102" textAnchor="middle" fill="var(--color-text-muted)" fontSize="10">Manual freeze / slower resolve</text>
+
+            <rect x="468" y="34" width="196" height="96" rx="12" fill="var(--color-surface-1)" stroke="var(--color-cyan)" />
+            <text x="566" y="60" textAnchor="middle" fill="var(--color-cyan)" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">uv + pyproject.toml</text>
+            <text x="566" y="82" textAnchor="middle" fill="var(--color-text-primary)" fontSize="11">uv.lock + .venv/</text>
+            <text x="566" y="102" textAnchor="middle" fill="var(--color-success)" fontSize="10">Reproducible & Fast Sync</text>
+          </svg>
+        </div>
+        <figcaption className="mt-3 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+          {lang === 'ar'
+            ? 'عزل حزم المشروع داخل .venv مع pyproject.toml و uv.lock يمنع تعارض الإصدارات ويحمي Python الخاص بالنظام.'
+            : 'Isolating dependencies inside .venv with pyproject.toml and uv.lock prevents version drift and protects OS system Python.'}
+        </figcaption>
+      </figure>
+    );
+  }
+
+  if (id === 'gpu-cuda-stack') {
+    return (
+      <figure
+        className="rounded-2xl border p-4 sm:p-5"
+        style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+      >
+        <div className="ltr-isolate overflow-x-auto">
+          <svg
+            viewBox="0 0 660 205"
+            className="mx-auto w-full max-w-[640px]"
+            role="img"
+            aria-label={lang === 'ar' ? 'طبقات تشغيل PyTorch على المعالج أو بطاقة GPU و CUDA' : 'PyTorch CPU vs GPU and NVIDIA CUDA stack layers'}
+          >
+            <rect x="40" y="14" width="250" height="44" rx="10" fill="var(--color-surface-1)" stroke="var(--color-cyan)" />
+            <text x="165" y="40" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">PyTorch Code (.to(device))</text>
+
+            <path d="M165 58 V74" stroke="var(--color-cyan)" strokeWidth="2" />
+            <rect x="40" y="74" width="250" height="40" rx="10" fill="var(--color-surface-1)" stroke="var(--color-blue)" />
+            <text x="165" y="99" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11" fontFamily="JetBrains Mono, monospace">CUDA Runtime + cuDNN (Wheel)</text>
+
+            <path d="M165 114 V130" stroke="var(--color-blue)" strokeWidth="2" />
+            <rect x="40" y="130" width="250" height="42" rx="10" fill="var(--color-surface-1)" stroke="var(--color-violet)" />
+            <text x="165" y="155" textAnchor="middle" fill="var(--color-text-primary)" fontSize="11" fontFamily="JetBrains Mono, monospace">Linux Kernel NVIDIA Driver + GPU</text>
+
+            <rect x="345" y="24" width="280" height="62" rx="12" fill="var(--color-surface-1)" stroke="var(--color-border-strong)" />
+            <text x="485" y="49" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontWeight="700">CPU (Latency / Control)</text>
+            <text x="485" y="70" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11">FastAPI routing, JSON, fallback</text>
+
+            <rect x="345" y="106" width="280" height="62" rx="12" fill="var(--color-surface-1)" stroke="var(--color-success)" />
+            <text x="485" y="131" textAnchor="middle" fill="var(--color-success)" fontSize="12" fontWeight="700">GPU (Parallel Matrix Math)</text>
+            <text x="485" y="152" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11">Embeddings, LLM inference, tensors</text>
+          </svg>
+        </div>
+        <figcaption className="mt-3 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+          {lang === 'ar'
+            ? 'يتواصل PyTorch مع البطاقة عبر طبقات CUDA و Driver؛ إذا غابت أي طبقة يعود الكود بأمان إلى CPU عبر نمط device.'
+            : 'PyTorch talks to the GPU through CUDA/cuDNN and the Linux NVIDIA kernel driver; safe device selection falls back cleanly to CPU.'}
+        </figcaption>
+      </figure>
+    );
+  }
+
+  if (id === 'local-ai-infra') {
+    return (
+      <figure
+        className="rounded-2xl border p-4 sm:p-5"
+        style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+      >
+        <div className="ltr-isolate overflow-x-auto">
+          <svg
+            viewBox="0 0 680 190"
+            className="mx-auto w-full max-w-[660px]"
+            role="img"
+            aria-label={lang === 'ar' ? 'بنية الخدمات المحلية: FastAPI و Docker و Ollama و Postgres/pgvector و Redis' : 'Local AI backend stack: FastAPI, Docker, Ollama, Postgres+pgvector, and Redis'}
+          >
+            <rect x="16" y="56" width="142" height="72" rx="12" fill="var(--color-surface-1)" stroke="var(--color-cyan)" />
+            <text x="87" y="86" textAnchor="middle" fill="var(--color-cyan)" fontSize="13" fontWeight="700" fontFamily="JetBrains Mono, monospace">FastAPI</text>
+            <text x="87" y="108" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="11">API Orchestrator :8000</text>
+
+            <path d="M158 92 H218 M218 44 V142 M218 44 H258 M218 92 H258 M218 142 H258" stroke="var(--color-border-strong)" strokeWidth="2" fill="none" />
+
+            <rect x="258" y="18" width="215" height="48" rx="10" fill="var(--color-surface-1)" stroke="var(--color-violet)" />
+            <text x="365" y="47" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontFamily="JetBrains Mono, monospace">Ollama LLM Server :11434</text>
+
+            <rect x="258" y="72" width="215" height="48" rx="10" fill="var(--color-surface-1)" stroke="var(--color-blue)" />
+            <text x="365" y="101" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontFamily="JetBrains Mono, monospace">PostgreSQL + pgvector :5432</text>
+
+            <rect x="258" y="126" width="215" height="48" rx="10" fill="var(--color-surface-1)" stroke="var(--color-warning)" />
+            <text x="365" y="155" textAnchor="middle" fill="var(--color-text-primary)" fontSize="12" fontFamily="JetBrains Mono, monospace">Redis Cache / Queue :6379</text>
+
+            <rect x="500" y="34" width="164" height="120" rx="14" fill="var(--color-surface-1)" stroke="var(--color-success)" strokeDasharray="5 4" />
+            <text x="582" y="74" textAnchor="middle" fill="var(--color-success)" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">Docker Containers</text>
+            <text x="582" y="98" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="10">Isolated FS + Ports</text>
+            <text x="582" y="116" textAnchor="middle" fill="var(--color-text-secondary)" fontSize="10">Volumes + .env</text>
+          </svg>
+        </div>
+        <figcaption className="mt-3 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+          {lang === 'ar'
+            ? 'يتصل FastAPI بالخدمات الداعمة عبر منافذ معزولة (غالباً داخل حاويات Docker) وإعدادات .env واضحة.'
+            : 'FastAPI orchestrates inference (Ollama), durable relational/vector storage (PostgreSQL + pgvector), and fast cache/queues (Redis) inside containers.'}
+        </figcaption>
+      </figure>
+    );
+  }
+
   return (
     <figure
       className="rounded-2xl border p-4 sm:p-5"

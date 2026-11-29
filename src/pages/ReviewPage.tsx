@@ -16,6 +16,7 @@ import { QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
 import { QuizCheckpoint } from '../components/QuizCheckpoint';
 import { getDueReviewAttempts } from '../engine/quizGrader';
 import { DEFAULT_REVIEW_CONFIG } from '../engine/reviewEngine';
+import { getAttemptFsrsSnapshot } from '../engine/fsrsEngine';
 
 export const ReviewPage: React.FC = () => {
   const { lang, navigate, learner, loadDemoReviewItems, clearDemoReviewItems, updateReviewConfig } = useAcademy();
@@ -99,8 +100,8 @@ export const ReviewPage: React.FC = () => {
             <Info className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--color-info)' }} />
             <p style={{ color: 'var(--color-text-secondary)' }}>
               {lang === 'ar'
-                ? `ملاحظة: خوارزمية التباعد نموذج مبدئي شفاف (إجابة خاطئة = ${learner.reviewConfig.incorrectIntervalDays} يوم، صحيحة بتلميح = ${learner.reviewConfig.hintAssistedIntervalDays} يوم، صحيحة بدون تلميح = ${learner.reviewConfig.cleanBaseDays}–${learner.reviewConfig.maxIntervalDays} يوماً).`
-                : `Note: Transparent starter heuristic (wrong = ${learner.reviewConfig.incorrectIntervalDays}d, hint-assisted = ${learner.reviewConfig.hintAssistedIntervalDays}d, clean recall = ${learner.reviewConfig.cleanBaseDays}–${learner.reviewConfig.maxIntervalDays}d) rather than a calibrated cognitive model.`}
+                ? `نموذج المراجعة الفعلي (FSRS-4.5 + حدود شفافة): يحسب استقرار الذاكرة (S) وصعوبة المفهوم (D) واحتمالية التذكر اللحظية (R%) مع جدولة قابلة للتخصيص (خطأ = ${learner.reviewConfig.incorrectIntervalDays} يوم، بتلميح = ${learner.reviewConfig.hintAssistedIntervalDays} يوم، نظيف = ${learner.reviewConfig.cleanBaseDays}–${learner.reviewConfig.maxIntervalDays} يوماً).`
+                : `FSRS-4.5 Memory Model + Transparent Bounds: computes memory Stability (S), Difficulty (D), and power-law Retrievability (R%) alongside configurable bounds (wrong = ${learner.reviewConfig.incorrectIntervalDays}d, hint-assisted = ${learner.reviewConfig.hintAssistedIntervalDays}d, clean = ${learner.reviewConfig.cleanBaseDays}–${learner.reviewConfig.maxIntervalDays}d).`}
             </p>
           </div>
           <button
@@ -306,7 +307,43 @@ export const ReviewPage: React.FC = () => {
             </div>
 
             {activeQueueId && QUIZ_QUESTIONS[activeQueueId] && (
-              <QuizCheckpoint key={`q-${activeQueueId}`} question={QUIZ_QUESTIONS[activeQueueId]} lang={lang} />
+              <>
+                {attempts[activeQueueId] && (() => {
+                  const snap = getAttemptFsrsSnapshot(attempts[activeQueueId]);
+                  return (
+                    <div
+                      data-testid="fsrs-telemetry-card"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs"
+                      style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold" style={{ color: 'var(--color-accent-text)' }}>
+                          FSRS-4.5:{' '}
+                        </span>
+                        <span style={{ color: 'var(--color-text-secondary)' }}>{snap.dueReason[lang]}</span>
+                      </div>
+                      <div className="ltr-isolate flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums">
+                        <span style={{ color: 'var(--color-text-primary)' }}>S={snap.stability}d</span>
+                        <span style={{ color: 'var(--color-text-secondary)' }}>D={snap.difficulty}</span>
+                        <span
+                          className="font-bold"
+                          style={{
+                            color:
+                              snap.retrievabilityPct >= 85
+                                ? 'var(--color-success)'
+                                : snap.retrievabilityPct >= 65
+                                  ? 'var(--color-warning)'
+                                  : 'var(--color-danger)',
+                          }}
+                        >
+                          R={snap.retrievabilityPct}%
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
+                <QuizCheckpoint key={`q-${activeQueueId}`} question={QUIZ_QUESTIONS[activeQueueId]} lang={lang} />
+              </>
             )}
           </section>
         )

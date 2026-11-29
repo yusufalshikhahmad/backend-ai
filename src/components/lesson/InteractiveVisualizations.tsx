@@ -12,6 +12,12 @@ import {
   Eye,
 } from 'lucide-react';
 import { InteractiveVizId, Language, LocalizedText } from '../../types/academy';
+import {
+  FastApiAsyncPipelineLab,
+  TokenAttentionLensLab,
+  VectorRagSpace2dLab,
+  VramKvCacheLab,
+} from '../labs/DeepAiSimulatorsStudio';
 
 interface InteractiveVizProps {
   vizId: InteractiveVizId;
@@ -634,6 +640,10 @@ export const InteractiveVisualizationBlock: React.FC<InteractiveVizProps> = ({
       {vizId === 'cpu-gpu-device' && <CpuGpuDeviceViz lang={lang} onComplete={onComplete} />}
       {vizId === 'docker-lifecycle' && <DockerLifecycleViz lang={lang} onComplete={onComplete} />}
       {vizId === 'local-ai-stack' && <LocalAiStackViz lang={lang} onComplete={onComplete} />}
+      {vizId === 'vram-kv-cache-lab' && <VramKvCacheLab lang={lang} onComplete={onComplete} />}
+      {vizId === 'vector-rag-space-2d' && <VectorRagSpace2dLab lang={lang} onComplete={onComplete} />}
+      {vizId === 'token-attention-lens' && <TokenAttentionLensLab lang={lang} onComplete={onComplete} />}
+      {vizId === 'fastapi-async-pipeline' && <FastApiAsyncPipelineLab lang={lang} onComplete={onComplete} />}
     </div>
   );
 };

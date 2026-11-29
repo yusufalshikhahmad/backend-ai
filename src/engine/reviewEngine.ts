@@ -1,4 +1,5 @@
 import { AttemptHistoryEntry, AttemptRecord, ReviewSchedulerConfig } from '../types/academy';
+import { computeFsrsReview, mapAttemptToFsrsRating } from './fsrsEngine';
 
 export const DEFAULT_REVIEW_CONFIG: ReviewSchedulerConfig = {
   incorrectIntervalDays: 0,
@@ -40,8 +41,8 @@ export function sanitizeReviewConfig(raw?: Partial<ReviewSchedulerConfig>): Revi
 }
 
 /**
- * Configurable starter heuristic spaced-review scheduler.
- * Transparently labeled in UI as a heuristic interval model rather than an empirical cognitive model.
+ * Spaced-review scheduler combining configurable review bounds with FSRS-4.5
+ * memory state telemetry (Stability S, Difficulty D, and power-law Retrievability R).
  */
 export function computeNextAttempt(
   questionId: string,
@@ -65,6 +66,9 @@ export function computeNextAttempt(
     intervalDays = cfg.incorrectIntervalDays;
   }
 
+  const fsrsRating = mapAttemptToFsrsRating(correctness, hintCount, prev?.fsrs?.reps ?? 0);
+  const fsrsOut = computeFsrsReview(prev?.fsrs, fsrsRating, now, cfg.maxIntervalDays);
+
   return {
     questionId,
     correctness,
@@ -74,6 +78,7 @@ export function computeNextAttempt(
     intervalDays,
     nextReviewAt: now + intervalDays * 24 * 60 * 60 * 1000,
     isDemo: false,
+    fsrs: fsrsOut.state,
   };
 }
 

@@ -1,5 +1,18 @@
-import React from 'react';
-import { BookOpen, Terminal, RotateCcw, FolderKanban, Compass, CheckCircle2, Search } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  BookOpen,
+  Terminal,
+  RotateCcw,
+  FolderKanban,
+  Compass,
+  CheckCircle2,
+  Search,
+  Award,
+  Sliders,
+  Code2,
+  AlertOctagon,
+  Network,
+} from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { COURSES, SEMESTER_META } from '../data/curriculum';
 import { LESSONS, PROJECTS, QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
@@ -7,6 +20,7 @@ import { getCourseStatus } from '../state/learnerStore';
 import { getDueReviewAttempts } from '../engine/quizGrader';
 import { StatusBadge } from '../components/StatusBadge';
 import { OsTrackSwitcher } from '../components/OsTrackSwitcher';
+import { DiagnosticPlacementModal } from '../components/DiagnosticPlacementModal';
 import { resolveLessonForOs, resolveProjectForOs } from '../engine/osContentResolver';
 import {
   AIB100_LESSON_SLUGS_ORDER,
@@ -15,11 +29,15 @@ import {
   isLessonCompleted,
 } from '../engine/projectEvidence';
 import { getCourseMasterySummary, getLessonMasterySummary } from '../engine/masteryEngine';
+import { evaluateSkillKnowledgeGraph } from '../engine/skillGraphEngine';
 
 export const DashboardPage: React.FC = () => {
   const { lang, navigate, learner, osProfile, effectiveShellMode, setCommandPaletteOpen } = useAcademy();
+  const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const aibSummary = getAib100ProgressSummary(learner, LESSONS);
   const courseMastery = getCourseMasterySummary(COURSES[0], learner, LESSONS, QUIZ_QUESTIONS);
+  const skillNodes = evaluateSkillKnowledgeGraph(learner, QUIZ_QUESTIONS);
+  const aibDiagnostic = learner.diagnosticResults?.['AIB-100'];
   const rawActiveLesson = LESSONS[aibSummary.activeLessonSlug] ?? LESSONS['aib-100-linux-files-terminal'];
   const activeLesson = resolveLessonForOs(rawActiveLesson, osProfile);
 
@@ -71,12 +89,13 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* Focus Cockpit: 8-col Primary Track + 4-col OS & Queues Sidebar */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <section
-          aria-label={lang === 'ar' ? 'متابعة المقرر الحالي' : 'Continue active course'}
-          className="min-w-0 rounded-2xl border p-5 sm:p-6 lg:col-span-8"
-          style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
-        >
+      <div className="grid items-start gap-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-5 lg:col-span-8">
+          <section
+            aria-label={lang === 'ar' ? 'متابعة المقرر الحالي' : 'Continue active course'}
+            className="min-w-0 rounded-2xl border p-5 sm:p-6"
+            style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
+          >
           {/* Zero-Pill Course Metadata Row */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-2">
@@ -208,6 +227,55 @@ export const DashboardPage: React.FC = () => {
             </button>
           </div>
         </section>
+
+          {/* Diagnostic Placement Check — balanced right beneath active course */}
+          <div
+            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5"
+            style={{ backgroundColor: 'var(--color-surface-1)', borderColor: aibDiagnostic?.passed ? 'var(--color-success)' : 'var(--color-border)' }}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                  <Award className="h-4 w-4" style={{ color: aibDiagnostic?.passed ? 'var(--color-success)' : 'var(--color-accent-text)' }} />
+                  <span>{lang === 'ar' ? 'اختبار تحديد المستوى (AIB-100)' : 'Placement Check (AIB-100)'}</span>
+                </h3>
+                {aibDiagnostic?.passed && (
+                  <span className="text-xs font-bold" style={{ color: 'var(--color-success)' }}>
+                    {lang === 'ar' ? 'تم الاجتياز' : 'Tested Out'}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
+                {aibDiagnostic?.passed
+                  ? lang === 'ar'
+                    ? `اجتزت الاختبار بنتيجة ${aibDiagnostic.score}/${aibDiagnostic.total} — مسار AIB-101 مفتوح الآن.`
+                    : `Passed with ${aibDiagnostic.score}/${aibDiagnostic.total} — AIB-101 is now unlocked.`
+                  : lang === 'ar'
+                    ? 'هل تتقن أساسيات الطرفية و Docker مسبقاً؟ أجب عن 6 أسئلة بدون تلميحات لفتح AIB-101 فوراً.'
+                    : 'Already strong with CLI & Docker? Pass 6 zero-hint questions (>=5/6) to unlock AIB-101 immediately.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="open-diagnostic-btn"
+              onClick={() => setDiagnosticOpen(true)}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border px-4 text-xs font-semibold whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border-strong)',
+                color: 'var(--color-text-primary)',
+              }}
+            >
+              {aibDiagnostic?.passed
+                ? lang === 'ar'
+                  ? 'مراجعة نتيجة التقييم'
+                  : 'Review Placement Check'
+                : lang === 'ar'
+                  ? 'ابدأ اختبار تحديد المستوى (6 أسئلة)'
+                  : 'Start Placement Check (6 Questions)'}
+            </button>
+          </div>
+        </div>
 
         {/* Right Column (4 cols): Active OS Track + Completion Path + Review + Project */}
         <div className="min-w-0 space-y-4 lg:col-span-4">
@@ -350,6 +418,154 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* M2 Skill Knowledge Graph Heatmap */}
+      <section
+        data-testid="skill-knowledge-graph"
+        className="rounded-2xl border p-5 sm:p-6"
+        style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>
+              <Network className="h-5 w-5" style={{ color: 'var(--color-accent-text)' }} />
+              <span>{lang === 'ar' ? 'خريطة إتقان المهارات الهندسية (Skill Knowledge Graph)' : 'Engineering Skill Knowledge Graph'}</span>
+            </h2>
+            <p className="mt-1 text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+              {lang === 'ar'
+                ? 'تمييز واضح بين الإتقان المستقل (بدون تلميحات)، التقدّم بتلميح، والمهارات التي تحتاج مراجعة FSRS.'
+                : 'Separates independent zero-hint mastery from hint-assisted practice and skills due for FSRS review.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: 'var(--color-success)' }} />
+              {lang === 'ar' ? 'إتقان مستقل' : 'Independent'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: 'var(--color-warning)' }} />
+              {lang === 'ar' ? 'قيد التثبيت' : 'In Progress'}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: 'var(--color-danger)' }} />
+              {lang === 'ar' ? 'يحتاج مراجعة' : 'Needs Review'}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {skillNodes.map((node) => {
+            const statusColor =
+              node.status === 'mastered_independent'
+                ? 'var(--color-success)'
+                : node.status === 'needs_review'
+                  ? 'var(--color-danger)'
+                  : node.status === 'hint_assisted'
+                    ? 'var(--color-warning)'
+                    : 'var(--color-text-muted)';
+            const statusLabel =
+              node.status === 'mastered_independent'
+                ? lang === 'ar'
+                  ? 'إتقان مستقل'
+                  : 'Mastered'
+                : node.status === 'needs_review'
+                  ? lang === 'ar'
+                    ? 'مراجعة مستحقة'
+                    : 'Needs Review'
+                  : node.status === 'hint_assisted'
+                    ? lang === 'ar'
+                      ? 'قيد التثبيت'
+                      : 'Practicing'
+                    : lang === 'ar'
+                      ? 'لم يُختبر بعد'
+                      : 'Untested';
+
+            return (
+              <button
+                key={node.domain.id}
+                type="button"
+                onClick={() => navigate(`/lesson/${node.domain.lessonSlug}`)}
+                className="flex flex-col justify-between rounded-xl border p-4 text-start transition-colors hover:opacity-95"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: node.status === 'untested' ? 'var(--color-border)' : statusColor,
+                }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-xs font-bold leading-snug" style={{ color: 'var(--color-text-primary)' }}>
+                    {node.domain.label[lang]}
+                  </span>
+                  <span className="ltr-isolate shrink-0 font-mono text-xs font-bold tabular-nums" style={{ color: statusColor }}>
+                    {node.masteryPct}%
+                  </span>
+                </div>
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--color-surface-3)' }}>
+                  <div className="h-full rounded-full" style={{ width: `${node.masteryPct}%`, backgroundColor: statusColor }} />
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold" style={{ color: statusColor }}>
+                    {statusLabel}
+                  </span>
+                  <span className="ltr-isolate font-mono tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
+                    {node.avgRetrievabilityPct !== null ? `R=${node.avgRetrievabilityPct}%` : node.domain.courseCode}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* M2 Interactive Engineering Studios Quick Access */}
+      <section className="grid gap-3 sm:grid-cols-3">
+        {[
+          {
+            path: '/lab/ai-simulators',
+            icon: Sliders,
+            titleAr: 'محاكيات هندسة AI العميقة',
+            titleEn: 'Deep AI Systems Simulators',
+            descAr: 'VRAM & KV-Cache، فضاء المتجهات + BM25، التقطيع BPE، وخط FastAPI Async.',
+            descEn: 'VRAM & KV-Cache, 2D Vector + BM25, BPE Attention, and FastAPI Async Loop.',
+          },
+          {
+            path: '/lab/python-sandbox',
+            icon: Code2,
+            titleAr: 'مختبر بايثون داخل المتصفح',
+            titleEn: 'Browser Python Sandbox',
+            descAr: 'تحديات هندسة خلفية حقيقية (Logs، pathlib، Cosine) مع اختبارات مرئية ومخفية.',
+            descEn: 'Real AI backend Python challenges (Logs, pathlib, Cosine) with hidden tests.',
+          },
+          {
+            path: '/lab/incident-triage',
+            icon: AlertOctagon,
+            titleAr: 'محاكاة أعطال الإنتاج (503)',
+            titleEn: 'Production Incident Triage (503)',
+            descAr: 'تحقيق On-Call فوري في السجلات و .env وإغلاق الحادث بتقرير Postmortem.',
+            descEn: 'On-call 02:14 UTC 503 outage triage, .env hardening, and postmortem logger.',
+          },
+        ].map((studio) => {
+          const Icon = studio.icon;
+          return (
+            <button
+              key={studio.path}
+              type="button"
+              onClick={() => navigate(studio.path)}
+              className="flex flex-col items-start rounded-2xl border p-4 text-start transition-colors hover:opacity-95"
+              style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
+            >
+              <Icon className="h-5 w-5" style={{ color: 'var(--color-accent-text)' }} />
+              <div className="mt-2.5 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                {lang === 'ar' ? studio.titleAr : studio.titleEn}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
+                {lang === 'ar' ? studio.descAr : studio.descEn}
+              </p>
+            </button>
+          );
+        })}
+      </section>
+
+      <DiagnosticPlacementModal open={diagnosticOpen} onClose={() => setDiagnosticOpen(false)} />
 
       {/* Curriculum Journey Preview */}
       <section className="rounded-2xl border p-5 sm:p-6" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>

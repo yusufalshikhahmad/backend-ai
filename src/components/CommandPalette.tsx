@@ -102,6 +102,9 @@ export const CommandPalette: React.FC = () => {
             ? 'PowerShell 7 Virtual Lab (AIB-100)'
             : 'Virtual Linux Bash Lab (AIB-100)',
       },
+      { slug: 'ai-simulators', titleAr: 'محاكيات هندسة AI (VRAM / Vector / BPE / Async)', titleEn: 'Deep AI Systems Simulators (VRAM / Vector / BPE / Async)' },
+      { slug: 'python-sandbox', titleAr: 'مختبر بايثون داخل المتصفح (Python 3.12)', titleEn: 'Browser Python 3.12 Sandbox' },
+      { slug: 'incident-triage', titleAr: 'محاكاة أعطال الإنتاج 503 (On-Call Triage)', titleEn: 'Production Incident Triage (503 Outage)' },
       { slug: 'rag-playground', titleAr: 'مختبر RAG Playground التفاعلي', titleEn: 'Interactive RAG Playground' },
       { slug: 'agent-loop', titleAr: 'مختبر حلقة الوكيل والأدوات', titleEn: 'Agent Tool-Loop Sandbox' },
     ];
@@ -288,7 +291,7 @@ export const CommandPalette: React.FC = () => {
           {translatedCommands.length > 0 && (
             <div className="mb-3">
               <div
-                className="mb-2 flex items-center gap-1.5 px-2 font-mono text-[11px] font-semibold uppercase tracking-wider"
+                className={`mb-2 flex items-center gap-1.5 px-2 text-[11px] font-semibold ${lang === 'en' ? 'font-mono uppercase tracking-wider' : ''}`}
                 style={{ color: 'var(--color-accent-text)' }}
               >
                 <ArrowLeftRight className="h-3.5 w-3.5" />
@@ -320,7 +323,7 @@ export const CommandPalette: React.FC = () => {
           {/* Navigation & Quick Actions */}
           <div>
             <div
-              className="mb-1.5 px-2 font-mono text-[11px] font-semibold uppercase tracking-wider"
+              className={`mb-1.5 px-2 text-[11px] font-semibold ${lang === 'en' ? 'font-mono uppercase tracking-wider' : ''}`}
               style={{ color: 'var(--color-text-muted)' }}
             >
               {lang === 'ar' ? 'الدروس والمختبرات والإجراءات السريعة' : 'Lessons, Labs & Quick Actions'}

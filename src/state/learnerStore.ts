@@ -49,6 +49,9 @@ export function createDefaultLearnerState(onboardingCompleted = false): LearnerS
     reviewConfig: { ...DEFAULT_REVIEW_CONFIG },
     completedLabs: [],
     completedExercises: [],
+    completedPythonChallenges: [],
+    completedIncidents: {},
+    diagnosticResults: {},
     projects: {},
     demoReviewLoaded: false,
   };
@@ -117,6 +120,29 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
           typeof rec.timestamp === 'number' &&
           typeof rec.nextReviewAt === 'number'
         ) {
+          let fsrs: LearnerState['attempts'][string]['fsrs'] = undefined;
+          if (
+            isPlainObject(rec.fsrs) &&
+            typeof rec.fsrs.stability === 'number' &&
+            typeof rec.fsrs.difficulty === 'number' &&
+            typeof rec.fsrs.reps === 'number' &&
+            typeof rec.fsrs.lapses === 'number' &&
+            typeof rec.fsrs.lastReviewAt === 'number' &&
+            (rec.fsrs.lastRating === 1 ||
+              rec.fsrs.lastRating === 2 ||
+              rec.fsrs.lastRating === 3 ||
+              rec.fsrs.lastRating === 4)
+          ) {
+            fsrs = {
+              stability: rec.fsrs.stability,
+              difficulty: rec.fsrs.difficulty,
+              reps: rec.fsrs.reps,
+              lapses: rec.fsrs.lapses,
+              lastReviewAt: rec.fsrs.lastReviewAt,
+              lastRating: rec.fsrs.lastRating,
+            };
+          }
+
           attempts[qid] = {
             questionId: rec.questionId,
             correctness: rec.correctness,
@@ -129,6 +155,7 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
             nextReviewAt: rec.nextReviewAt,
             intervalDays: typeof rec.intervalDays === 'number' ? rec.intervalDays : 1,
             isDemo: Boolean(rec.isDemo),
+            ...(fsrs ? { fsrs } : {}),
           };
         }
       }
@@ -170,6 +197,52 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
     const completedExercises = Array.isArray(parsed.completedExercises)
       ? parsed.completedExercises.filter((x): x is string => typeof x === 'string')
       : [];
+
+    const completedPythonChallenges = Array.isArray(parsed.completedPythonChallenges)
+      ? parsed.completedPythonChallenges.filter((x): x is string => typeof x === 'string')
+      : [];
+
+    const completedIncidents: NonNullable<LearnerState['completedIncidents']> = {};
+    if (isPlainObject(parsed.completedIncidents)) {
+      for (const [incId, rec] of Object.entries(parsed.completedIncidents)) {
+        if (
+          isPlainObject(rec) &&
+          typeof rec.incidentId === 'string' &&
+          typeof rec.solvedAt === 'number' &&
+          typeof rec.rootCauseId === 'string' &&
+          typeof rec.postmortem === 'string'
+        ) {
+          completedIncidents[incId] = {
+            incidentId: rec.incidentId,
+            solvedAt: rec.solvedAt,
+            rootCauseId: rec.rootCauseId,
+            postmortem: rec.postmortem,
+          };
+        }
+      }
+    }
+
+    const diagnosticResults: NonNullable<LearnerState['diagnosticResults']> = {};
+    if (isPlainObject(parsed.diagnosticResults)) {
+      for (const [courseCode, rec] of Object.entries(parsed.diagnosticResults)) {
+        if (
+          isPlainObject(rec) &&
+          typeof rec.courseCode === 'string' &&
+          typeof rec.score === 'number' &&
+          typeof rec.total === 'number' &&
+          typeof rec.passed === 'boolean' &&
+          typeof rec.completedAt === 'number'
+        ) {
+          diagnosticResults[courseCode] = {
+            courseCode: rec.courseCode,
+            score: rec.score,
+            total: rec.total,
+            passed: rec.passed,
+            completedAt: rec.completedAt,
+          };
+        }
+      }
+    }
 
     const projects: LearnerState['projects'] = {};
     if (isPlainObject(parsed.projects)) {
@@ -232,6 +305,9 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
       reviewConfig,
       completedLabs,
       completedExercises,
+      completedPythonChallenges,
+      completedIncidents,
+      diagnosticResults,
       projects,
       demoReviewLoaded: Boolean(parsed.demoReviewLoaded),
     };

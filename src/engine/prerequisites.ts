@@ -49,10 +49,17 @@ export function evaluateCourseEvidenceStatus(
   const allObjectiveQuizzesMastered =
     courseQuestions.length === 0 || objectiveIndependentCount === courseQuestions.length;
 
+  const diagnosticPassed = Boolean(state.diagnosticResults?.[course.code]?.passed);
+
   if ((totalBlocks > 0 || labSlugs.size > 0) && allLessonsComplete && allLabsComplete && allObjectiveQuizzesMastered) {
     return 'mastered';
   }
-  if (labsDone > 0 || objectiveCorrectCount > 0 || (totalBlocks > 0 && completedBlocks >= Math.ceil(totalBlocks / 2))) {
+  if (
+    diagnosticPassed ||
+    labsDone > 0 ||
+    objectiveCorrectCount > 0 ||
+    (totalBlocks > 0 && completedBlocks >= Math.ceil(totalBlocks / 2))
+  ) {
     return 'practiced';
   }
   if (completedBlocks > 0) {

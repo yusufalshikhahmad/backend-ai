@@ -36,7 +36,14 @@ export interface ContentBundle {
   validLabSlugs?: string[];
 }
 
-export const DEFAULT_LAB_SLUGS = ['linux-aib100', 'rag-playground', 'agent-loop'];
+export const DEFAULT_LAB_SLUGS = [
+  'linux-aib100',
+  'rag-playground',
+  'agent-loop',
+  'ai-simulators',
+  'python-sandbox',
+  'incident-triage',
+];
 
 const ALLOWED_QUALITY_STATUSES: ReadonlySet<ContentQualityStatus> = new Set([
   'draft',

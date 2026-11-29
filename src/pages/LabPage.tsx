@@ -1,10 +1,25 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Terminal, Search, Cpu, CheckCircle2, Play, Target, AlertTriangle, ListChecks } from 'lucide-react';
+import {
+  Terminal,
+  Search,
+  Cpu,
+  CheckCircle2,
+  Play,
+  Target,
+  AlertTriangle,
+  ListChecks,
+  Sliders,
+  Code2,
+  AlertOctagon,
+} from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { SimulatedTerminal } from '../components/SimulatedTerminal';
 import { ConceptDiagram } from '../components/ConceptDiagrams';
 import { NotFoundState } from '../components/NotFoundState';
 import { OsTrackSwitcher } from '../components/OsTrackSwitcher';
+import { DeepAiSimulatorsStudio } from '../components/labs/DeepAiSimulatorsStudio';
+import { PythonSandboxLab } from '../components/labs/PythonSandboxLab';
+import { IncidentTriageLab } from '../components/labs/IncidentTriageLab';
 import { TOY_RAG_CORPUS, chunkAndRetrieve } from '../engine/ragSim';
 import { TERMINAL_EXERCISES, AIB100_LAB_EXERCISES_ORDER } from '../data/terminalExercises';
 import { resolveExerciseForOs } from '../engine/osContentResolver';
@@ -45,12 +60,15 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
   const tabs = [
     {
       slug: 'linux-aib100',
-      labelAr: isWindowsPs ? 'مختبر PowerShell 7 (AIB-100)' : 'مختبر Linux (AIB-100)',
+      labelAr: isWindowsPs ? 'مختبر PowerShell 7' : 'مختبر Linux',
       labelEn: isWindowsPs ? 'PowerShell 7 Lab' : 'Linux Terminal Lab',
       icon: Terminal,
     },
-    { slug: 'rag-playground', labelAr: 'ملعب RAG التفاعلي', labelEn: 'RAG Playground', icon: Search },
-    { slug: 'agent-loop', labelAr: 'محاكاة حلقة الوكيل', labelEn: 'Agent Tool Loop', icon: Cpu },
+    { slug: 'ai-simulators', labelAr: 'محاكيات AI العميقة', labelEn: 'AI Systems Simulators', icon: Sliders },
+    { slug: 'python-sandbox', labelAr: 'مختبر بايثون', labelEn: 'Python Sandbox', icon: Code2 },
+    { slug: 'incident-triage', labelAr: 'محاكاة أعطال 503', labelEn: 'Incident Triage', icon: AlertOctagon },
+    { slug: 'rag-playground', labelAr: 'ملعب RAG', labelEn: 'RAG Playground', icon: Search },
+    { slug: 'agent-loop', labelAr: 'حلقة الوكيل', labelEn: 'Agent Loop', icon: Cpu },
   ];
 
   const validLab = tabs.some((t) => t.slug === slug);
@@ -569,6 +587,30 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
               )}
             </div>
           </div>
+        </section>
+      )}
+
+      {/* Lab 4: Deep Manipulable AI Systems Simulators */}
+      {slug === 'ai-simulators' && (
+        <section>
+          <DeepAiSimulatorsStudio
+            lang={lang}
+            onSimulatorExplored={() => markLabCompleted('ai-simulators')}
+          />
+        </section>
+      )}
+
+      {/* Lab 5: Tier-1 Browser Python Sandbox */}
+      {slug === 'python-sandbox' && (
+        <section>
+          <PythonSandboxLab lang={lang} />
+        </section>
+      )}
+
+      {/* Lab 6: Production Incident Triage (02:14 UTC RAG 503) */}
+      {slug === 'incident-triage' && (
+        <section>
+          <IncidentTriageLab lang={lang} />
         </section>
       )}
     </main>

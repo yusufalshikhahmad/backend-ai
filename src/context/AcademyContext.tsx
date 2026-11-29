@@ -10,6 +10,8 @@ import {
   WindowsShellPreference,
   ShellMode,
   LearnerOsProfile,
+  IncidentCompletionRecord,
+  DiagnosticResultRecord,
 } from '../types/academy';
 import {
   createDefaultLearnerState,
@@ -56,6 +58,9 @@ interface AcademyContextValue {
   updateReviewConfig: (partial: Partial<ReviewSchedulerConfig>) => void;
   markLabCompleted: (labSlug: string) => void;
   markExerciseCompleted: (exerciseId: string) => void;
+  markPythonChallengeCompleted: (challengeId: string) => void;
+  saveIncidentCompletion: (record: IncidentCompletionRecord) => void;
+  saveDiagnosticResult: (record: DiagnosticResultRecord) => void;
   saveReflection: (lessonSlug: string, text: string) => void;
   updateProjectProgress: (projectSlug: string, updater: (prev: ProjectProgress) => ProjectProgress) => void;
   loadDemoReviewItems: () => void;
@@ -423,6 +428,47 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   }, [updateLearner]);
 
+  const markPythonChallengeCompleted = useCallback((challengeId: string) => {
+    updateLearner((prev) => {
+      const existing = prev.completedPythonChallenges ?? [];
+      const nextChallenges = existing.includes(challengeId) ? existing : [...existing, challengeId];
+      const nextLabs = prev.completedLabs.includes('python-sandbox')
+        ? prev.completedLabs
+        : [...prev.completedLabs, 'python-sandbox'];
+      return {
+        ...prev,
+        completedPythonChallenges: nextChallenges,
+        completedLabs: nextLabs,
+      };
+    });
+  }, [updateLearner]);
+
+  const saveIncidentCompletion = useCallback((record: IncidentCompletionRecord) => {
+    updateLearner((prev) => {
+      const nextLabs = prev.completedLabs.includes('incident-triage')
+        ? prev.completedLabs
+        : [...prev.completedLabs, 'incident-triage'];
+      return {
+        ...prev,
+        completedIncidents: {
+          ...(prev.completedIncidents ?? {}),
+          [record.incidentId]: record,
+        },
+        completedLabs: nextLabs,
+      };
+    });
+  }, [updateLearner]);
+
+  const saveDiagnosticResult = useCallback((record: DiagnosticResultRecord) => {
+    updateLearner((prev) => ({
+      ...prev,
+      diagnosticResults: {
+        ...(prev.diagnosticResults ?? {}),
+        [record.courseCode]: record,
+      },
+    }));
+  }, [updateLearner]);
+
   const saveReflection = useCallback((lessonSlug: string, text: string) => {
     updateLearner((prev) => ({
       ...prev,
@@ -581,6 +627,9 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         updateReviewConfig,
         markLabCompleted,
         markExerciseCompleted,
+        markPythonChallengeCompleted,
+        saveIncidentCompletion,
+        saveDiagnosticResult,
         saveReflection,
         updateProjectProgress,
         loadDemoReviewItems,

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Terminal, RotateCcw, Lightbulb, CheckCircle2, ShieldCheck, Monitor } from 'lucide-react';
+import { Terminal, RotateCcw, Lightbulb, CheckCircle2, ShieldCheck, Monitor, ArrowLeftRight } from 'lucide-react';
 import { Language, LocalizedText, ShellMode, TerminalExercise } from '../types/academy';
 import { useAcademy } from '../context/AcademyContext';
 import {
@@ -12,6 +12,7 @@ import {
   areRequiredFilesPresent,
   evaluateExerciseGoal,
   toWindowsPath,
+  getNode,
 } from '../engine/terminalFs';
 
 interface HistoryEntry {
@@ -70,7 +71,63 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
   const [cmdIndex, setCmdIndex] = useState<number>(-1);
   const [revealedHints, setRevealedHints] = useState(0);
   const [completed, setCompleted] = useState(alreadyCompleted);
+  const [showEquivalent, setShowEquivalent] = useState(false);
+  const [tabSuggestions, setTabSuggestions] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const BASH_COMMANDS = ['pwd', 'ls', 'cd', 'mkdir', 'touch', 'cat', 'head', 'tail', 'grep', 'wc', 'echo', 'export', 'env', 'chmod', 'ps', 'clear', 'help'];
+  const PS_COMMANDS = [
+    'Get-Location',
+    'Get-ChildItem',
+    'Set-Location',
+    'New-Item',
+    'Get-Content',
+    'Set-Content',
+    'Add-Content',
+    'Write-Output',
+    'Select-String',
+    'Measure-Object',
+    'icacls',
+    'Set-ExecutionPolicy',
+    'Get-Process',
+    'Get-NetTCPConnection',
+    'Clear-Host',
+    'help',
+  ];
+
+  const handleTabComplete = () => {
+    const raw = input;
+    const parts = raw.split(/\s+/);
+    const endsWithSpace = /\s$/.test(raw);
+    const token = endsWithSpace ? '' : parts[parts.length - 1] ?? '';
+
+    let candidates: string[] = [];
+    if (parts.length <= 1 && !endsWithSpace) {
+      const cmdPool = isPowerShell ? PS_COMMANDS : BASH_COMMANDS;
+      candidates = cmdPool.filter((c) => c.toLowerCase().startsWith(token.toLowerCase()));
+    } else {
+      const dirNode = getNode(fs, cwd);
+      if (dirNode && dirNode.type === 'dir') {
+        const names = Object.entries(dirNode.children).map(([name, child]) =>
+          child.type === 'dir' ? `${name}${isPowerShell ? '\\' : '/'}` : name
+        );
+        candidates = names.filter((n) => n.toLowerCase().startsWith(token.toLowerCase()));
+      }
+    }
+
+    if (candidates.length === 1) {
+      const completedToken = candidates[0];
+      const nextVal = endsWithSpace
+        ? `${raw}${completedToken}`
+        : `${parts.slice(0, -1).join(' ')}${parts.length > 1 ? ' ' : ''}${completedToken}`;
+      setInput(nextVal);
+      setTabSuggestions([]);
+    } else if (candidates.length > 1) {
+      setTabSuggestions(candidates.slice(0, 6));
+    } else {
+      setTabSuggestions([]);
+    }
+  };
 
   // Reset terminal cleanly ONLY if switched to a different exercise
   useEffect(() => {
@@ -175,24 +232,31 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
     setInput('');
   };
 
+  const getCommandsForMode = (mode: ShellMode): string[] => {
+    const ps = mode === 'powershell';
+    return ps
+      ? exercise?.id === 'ex-aib100-env-config'
+        ? ['Get-Content .env.example', 'Set-Content .env "MODEL_PORT=8080"', '$env:MODEL_PORT = "8080"', 'Get-ChildItem Env:']
+        : exercise?.id === 'ex-aib100-logs-perms'
+          ? ['Get-Content logs\\api.log | Select-String ERROR', 'icacls .env /inheritance:r /grant:r engineer:F', 'Set-ExecutionPolicy RemoteSigned -Scope CurrentUser']
+          : exercise?.id === 'ex-aib100-debug-crash'
+            ? ['Get-Process', 'Get-Content logs\\api.log -Tail 3', 'icacls .env /inheritance:r /grant:r engineer:F', '$env:MODEL_API_KEY = "local-dev-key"']
+            : ['Get-Location', 'Get-ChildItem -Force', 'New-Item -ItemType Directory -Force services\\agent-worker', 'New-Item services\\agent-worker\\README.md']
+      : exercise?.id === 'ex-aib100-env-config'
+        ? ['cat .env.example', 'cat .gitignore', 'echo "MODEL_PORT=8080" > .env', 'export MODEL_PORT=8080', 'echo $MODEL_PORT']
+        : exercise?.id === 'ex-aib100-logs-perms'
+          ? ['cat logs/api.log | grep ERROR', 'chmod 600 .env', 'chmod +x scripts/start.sh', 'ls -la']
+          : exercise?.id === 'ex-aib100-debug-crash'
+            ? ['ps', 'tail -n 3 logs/api.log', 'cat .env', 'chmod 600 .env', 'export MODEL_API_KEY=local-dev-key']
+            : ['pwd', 'ls -la', 'mkdir -p services/agent-worker', 'touch services/agent-worker/README.md'];
+  };
+
   const quickCommands =
     exercise?.quickCommands && exercise.quickCommands.length > 0
       ? exercise.quickCommands
-      : isPowerShell
-        ? exercise?.id === 'ex-aib100-env-config'
-          ? ['Get-Content .env.example', 'Set-Content .env "MODEL_PORT=8080"', '$env:MODEL_PORT = "8080"', 'Get-ChildItem Env:']
-          : exercise?.id === 'ex-aib100-logs-perms'
-            ? ['Get-Content logs\\api.log | Select-String ERROR', 'icacls .env /inheritance:r /grant:r engineer:F', 'Set-ExecutionPolicy RemoteSigned -Scope CurrentUser']
-            : exercise?.id === 'ex-aib100-debug-crash'
-              ? ['Get-Process', 'Get-Content logs\\api.log -Tail 3', 'icacls .env /inheritance:r /grant:r engineer:F', '$env:MODEL_API_KEY = "local-dev-key"']
-              : ['Get-Location', 'Get-ChildItem -Force', 'New-Item -ItemType Directory -Force services\\agent-worker', 'New-Item services\\agent-worker\\README.md']
-        : exercise?.id === 'ex-aib100-env-config'
-          ? ['cat .env.example', 'cat .gitignore', 'echo "MODEL_PORT=8080" > .env', 'export MODEL_PORT=8080', 'echo $MODEL_PORT']
-          : exercise?.id === 'ex-aib100-logs-perms'
-            ? ['cat logs/api.log | grep ERROR', 'chmod 600 .env', 'chmod +x scripts/start.sh', 'ls -la']
-            : exercise?.id === 'ex-aib100-debug-crash'
-              ? ['ps', 'tail -n 3 logs/api.log', 'cat .env', 'chmod 600 .env', 'export MODEL_API_KEY=local-dev-key']
-              : ['pwd', 'ls -la', 'mkdir -p services/agent-worker', 'touch services/agent-worker/README.md'];
+      : getCommandsForMode(shellMode);
+  const oppositeShellMode: ShellMode = isPowerShell ? 'bash' : 'powershell';
+  const equivalentCommands = getCommandsForMode(oppositeShellMode);
 
   const renderPrompt = (path: string) => {
     if (isPowerShell) {
@@ -246,7 +310,29 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={showEquivalent}
+            onClick={() => setShowEquivalent((s) => !s)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors"
+            style={{
+              backgroundColor: showEquivalent ? 'var(--color-surface-3)' : 'var(--color-surface-1)',
+              borderColor: showEquivalent ? 'var(--color-cyan)' : 'var(--color-border)',
+              color: showEquivalent ? 'var(--color-cyan)' : 'var(--color-text-secondary)',
+            }}
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5" />
+            <span>
+              {isPowerShell
+                ? lang === 'ar'
+                  ? 'مكافئ Linux'
+                  : 'Linux Equivalent'
+                : lang === 'ar'
+                  ? 'مكافئ Windows'
+                  : 'Windows Equivalent'}
+            </span>
+          </button>
           {effectiveHints.length > 0 && revealedHints < effectiveHints.length && (
             <button
               type="button"
@@ -279,6 +365,39 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Inline Cross-OS Equivalent Strip (non-destructive) */}
+      {showEquivalent && (
+        <div
+          className="border-b px-4 py-2.5 text-xs"
+          style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+        >
+          <div className="mb-1.5 font-semibold" style={{ color: 'var(--color-text-primary)' }}>
+            {isPowerShell
+              ? lang === 'ar'
+                ? 'المقابل في Linux Bash / WSL2 (للمقارنة دون مسح جلستك):'
+                : 'Equivalent Linux Bash / WSL2 commands (reference without resetting):'
+              : lang === 'ar'
+                ? 'المقابل في Windows PowerShell 7 (للمقارنة دون مسح جلستك):'
+                : 'Equivalent Windows PowerShell 7 commands (reference without resetting):'}
+          </div>
+          <div className="ltr-isolate flex flex-wrap gap-2">
+            {equivalentCommands.map((cmd) => (
+              <code
+                key={cmd}
+                className="rounded-md border px-2 py-1 font-mono text-[11px]"
+                style={{
+                  backgroundColor: 'var(--color-surface-1)',
+                  borderColor: 'var(--color-border)',
+                  color: 'var(--color-text-secondary)',
+                }}
+              >
+                {cmd}
+              </code>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Goal Banner */}
       {effectiveGoal && (
@@ -374,9 +493,15 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
             ref={inputRef}
             type="text"
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              setInput(e.target.value);
+              if (tabSuggestions.length > 0) setTabSuggestions([]);
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'ArrowUp' && cmdLog.length > 0) {
+              if (e.key === 'Tab') {
+                e.preventDefault();
+                handleTabComplete();
+              } else if (e.key === 'ArrowUp' && cmdLog.length > 0) {
                 e.preventDefault();
                 const nextIdx = Math.min(cmdLog.length - 1, cmdIndex + 1);
                 setCmdIndex(nextIdx);
@@ -404,14 +529,24 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
             }
             placeholder={
               isPowerShell
-                ? 'Get-ChildItem -Force ...'
-                : 'ls -la ...'
+                ? 'Get-ChildItem -Force ... (Tab to autocomplete)'
+                : 'ls -la ... (Tab to autocomplete)'
             }
             className="w-full bg-transparent font-mono text-xs text-[#F8FAFC] outline-none placeholder:text-[#94A3B8] sm:text-sm"
             autoComplete="off"
             spellCheck={false}
           />
         </form>
+        {tabSuggestions.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[#94A3B8]">
+            <span>Tab:</span>
+            {tabSuggestions.map((cand) => (
+              <span key={cand} className="font-mono text-[#22D3EE]">
+                {cand}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Quick-insert Chips */}

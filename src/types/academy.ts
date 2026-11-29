@@ -128,7 +128,11 @@ export type InteractiveVizId =
   | 'venv-uv-compare'
   | 'cpu-gpu-device'
   | 'docker-lifecycle'
-  | 'local-ai-stack';
+  | 'local-ai-stack'
+  | 'vram-kv-cache-lab'
+  | 'vector-rag-space-2d'
+  | 'token-attention-lens'
+  | 'fastapi-async-pipeline';
 
 export const ALLOWED_INTERACTIVE_VIZ_IDS: readonly InteractiveVizId[] = [
   'filesystem-explorer',
@@ -137,6 +141,10 @@ export const ALLOWED_INTERACTIVE_VIZ_IDS: readonly InteractiveVizId[] = [
   'cpu-gpu-device',
   'docker-lifecycle',
   'local-ai-stack',
+  'vram-kv-cache-lab',
+  'vector-rag-space-2d',
+  'token-attention-lens',
+  'fastapi-async-pipeline',
 ];
 
 export interface CodeTraceLine {
@@ -362,6 +370,17 @@ export interface QuizQuestion {
   osVariants?: Partial<Record<OsTrack, QuestionOsOverride>>;
 }
 
+export type FsrsRating = 1 | 2 | 3 | 4;
+
+export interface FsrsCardState {
+  stability: number;
+  difficulty: number;
+  reps: number;
+  lapses: number;
+  lastRating: FsrsRating;
+  lastReviewAt: number;
+}
+
 export interface AttemptRecord {
   questionId: string;
   correctness: 'correct' | 'partial' | 'incorrect';
@@ -371,6 +390,7 @@ export interface AttemptRecord {
   nextReviewAt: number;
   intervalDays: number;
   isDemo?: boolean;
+  fsrs?: FsrsCardState;
 }
 
 export interface AttemptHistoryEntry {
@@ -444,6 +464,21 @@ export interface ProjectProgress {
   submittedAt?: number;
 }
 
+export interface IncidentCompletionRecord {
+  incidentId: string;
+  rootCauseId: string;
+  postmortem: string;
+  solvedAt: number;
+}
+
+export interface DiagnosticResultRecord {
+  courseCode: string;
+  score: number;
+  total: number;
+  passed: boolean;
+  completedAt: number;
+}
+
 export interface LearnerState {
   schemaVersion: number;
   osProfile: LearnerOsProfile;
@@ -459,6 +494,9 @@ export interface LearnerState {
   completedExercises: string[];
   projects: Record<string, ProjectProgress>;
   demoReviewLoaded: boolean;
+  completedPythonChallenges?: string[];
+  completedIncidents?: Record<string, IncidentCompletionRecord>;
+  diagnosticResults?: Record<string, DiagnosticResultRecord>;
 }
 
 export interface CourseEvaluation {

@@ -74,7 +74,7 @@ export const DashboardPage: React.FC = () => {
           style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="ltr-isolate rounded-lg px-2.5 py-1 font-mono text-xs font-bold" style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-cyan)' }}>
+            <span className="ltr-isolate rounded-lg px-2.5 py-1 font-mono text-xs font-bold" style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-accent-text)' }}>
               AIB-100 • {lang === 'ar' ? `الفصل الأول (${aibSummary.totalLessons} دروس)` : `Semester 1 (${aibSummary.totalLessons} Lessons)`}
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -239,10 +239,10 @@ export const DashboardPage: React.FC = () => {
 
           <div className="rounded-2xl border p-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
+              <h3 className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
                 <RotateCcw className="h-4 w-4" style={{ color: 'var(--color-warning)' }} />
                 <span>{lang === 'ar' ? 'قائمة المراجعة' : 'Review Queue'}</span>
-              </div>
+              </h3>
               <span className="ltr-isolate font-mono text-xs" style={{ color: 'var(--color-text-muted)' }}>
                 {dueList.length} due / {attemptList.length} logged
               </span>
@@ -259,7 +259,7 @@ export const DashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/review')}
-              className="mt-3 inline-flex min-h-[40px] w-full items-center justify-center rounded-xl border text-xs font-semibold"
+              className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border text-xs font-semibold"
               style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
             >
               {lang === 'ar' ? 'فتح جلسة المراجعة' : 'Start Review Session'}
@@ -268,10 +268,10 @@ export const DashboardPage: React.FC = () => {
 
           <div className="rounded-2xl border p-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
+              <h3 className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
                 <FolderKanban className="h-4 w-4" style={{ color: 'var(--color-violet)' }} />
                 <span>{lang === 'ar' ? 'المشروع الحالي' : 'Current Project'}</span>
-              </div>
+              </h3>
               <span className="ltr-isolate font-mono text-xs" style={{ color: 'var(--color-text-muted)' }}>
                 {projectReadiness.completedMilestonesCount}/{projectReadiness.totalMilestonesCount}{' '}
                 {lang === 'ar' ? 'محطات' : 'milestones'}
@@ -283,7 +283,7 @@ export const DashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate(`/projects/${project.slug}`)}
-              className="mt-3 inline-flex min-h-[40px] w-full items-center justify-center rounded-xl border text-xs font-semibold"
+              className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border text-xs font-semibold"
               style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
             >
               {lang === 'ar' ? 'فتح مساحة المشروع' : 'Open Project Workspace'}

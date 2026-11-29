@@ -21,7 +21,7 @@ const SAMPLE_DRAFT_LESSON: Lesson = {
   id: 'draft-sample-l1',
   slug: 'draft-fastapi-healthcheck',
   courseCode: 'AIB-100',
-  courseSlug: 'linux-environment-ai',
+  courseSlug: 'linux-environment',
   qualityStatus: 'draft',
   tier: 'core',
   environmentScope: 'simulated',
@@ -107,6 +107,16 @@ const SAMPLE_DRAFT_LESSON: Lesson = {
   ],
 };
 
+function getJsonErrorLineCol(source: string, message: string): { line: number; col: number } | null {
+  const match = message.match(/position\s+(\d+)/i);
+  if (!match) return null;
+  const pos = Number(match[1]);
+  if (!Number.isFinite(pos) || pos < 0) return null;
+  const slice = source.slice(0, pos);
+  const lines = slice.split('\n');
+  return { line: lines.length, col: (lines[lines.length - 1]?.length ?? 0) + 1 };
+}
+
 export const AuthorPreviewPage: React.FC = () => {
   const { lang, navigate } = useAcademy();
   const [activeTab, setActiveTab] = useState<'audit' | 'preview'>('audit');
@@ -115,6 +125,8 @@ export const AuthorPreviewPage: React.FC = () => {
   const [draftJson, setDraftJson] = useState(() => JSON.stringify(SAMPLE_DRAFT_LESSON, null, 2));
   const [previewStep, setPreviewStep] = useState(0);
   const [previewCompleted, setPreviewCompleted] = useState<string[]>([]);
+  const [previewReflection, setPreviewReflection] = useState('');
+  const [previewReflectionSaved, setPreviewReflectionSaved] = useState(false);
 
   const bundleAudit = useMemo(() => {
     const issues = validateContentBundle({
@@ -155,21 +167,23 @@ export const AuthorPreviewPage: React.FC = () => {
         exercisesById: TERMINAL_EXERCISES,
         projects: PROJECTS,
       });
-      return { lesson: obj, parseError: null as string | null, issues };
+      return { lesson: obj, parseError: null as string | null, errorLoc: null as { line: number; col: number } | null, issues };
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Invalid JSON syntax';
       return {
         lesson: null,
-        parseError: err instanceof Error ? err.message : 'Invalid JSON syntax',
+        parseError: msg,
+        errorLoc: getJsonErrorLineCol(draftJson, msg),
         issues: [],
       };
     }
   }, [draftJson]);
 
   const draftErrors = parsedDraft.issues.filter((i) => i.severity === 'error');
+  const draftWarnings = parsedDraft.issues.filter((i) => i.severity === 'warning');
+  const blocksList = Array.isArray(parsedDraft.lesson?.blocks) ? parsedDraft.lesson.blocks : [];
   const safePreviewStep =
-    parsedDraft.lesson && parsedDraft.lesson.blocks.length > 0
-      ? Math.min(previewStep, parsedDraft.lesson.blocks.length - 1)
-      : 0;
+    blocksList.length > 0 ? Math.min(previewStep, blocksList.length - 1) : 0;
 
   return (
     <main className="mx-auto max-w-[1180px] space-y-6 px-4 py-8 sm:px-6">
@@ -177,7 +191,7 @@ export const AuthorPreviewPage: React.FC = () => {
         <div>
           <span
             className="ltr-isolate rounded-md px-2 py-0.5 font-mono text-xs font-bold"
-            style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-cyan)' }}
+            style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-accent-text)' }}
           >
             Schema v2 • Author & Preview Studio
           </span>
@@ -202,7 +216,7 @@ export const AuthorPreviewPage: React.FC = () => {
             role="tab"
             aria-selected={activeTab === 'audit'}
             onClick={() => setActiveTab('audit')}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 text-xs font-semibold sm:text-sm"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 text-xs font-semibold sm:text-sm"
             style={{
               backgroundColor: activeTab === 'audit' ? 'var(--color-surface-3)' : 'transparent',
               color: activeTab === 'audit' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
@@ -216,7 +230,7 @@ export const AuthorPreviewPage: React.FC = () => {
             role="tab"
             aria-selected={activeTab === 'preview'}
             onClick={() => setActiveTab('preview')}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 text-xs font-semibold sm:text-sm"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 text-xs font-semibold sm:text-sm"
             style={{
               backgroundColor: activeTab === 'preview' ? 'var(--color-surface-3)' : 'transparent',
               color: activeTab === 'preview' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
@@ -226,6 +240,20 @@ export const AuthorPreviewPage: React.FC = () => {
             <span>{lang === 'ar' ? 'محرر ومعاينة JSON' : 'JSON Draft Preview'}</span>
           </button>
         </div>
+      </div>
+
+      {/* Explicit Local Preview Isolation Notice */}
+      <div
+        role="note"
+        className="flex items-start gap-2.5 rounded-2xl border p-4 text-xs sm:text-sm"
+        style={{ backgroundColor: 'var(--color-info-bg)', borderColor: 'var(--color-border-strong)', color: 'var(--color-text-primary)' }}
+      >
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--color-info)' }} />
+        <p>
+          {lang === 'ar'
+            ? 'معاينة محلية معزولة فقط: مسودة JSON تعمل داخل ذاكرة المتصفح ولا تعدّل الدروس المنشورة ولا تحفظ أو تنشر أي بيانات إلى خادم خارجي. لإضافة درس رسمي للمنهج، راجع docs/32-content-authoring-guide.md.'
+            : 'Local browser preview only: Draft edits execute solely in browser memory, never mutate the published curriculum catalog, and are never uploaded to a server. See docs/32-content-authoring-guide.md to commit verified lessons.'}
+        </p>
       </div>
 
       {/* Bundle Validation Summary Banner */}
@@ -238,10 +266,10 @@ export const AuthorPreviewPage: React.FC = () => {
             {lang === 'ar' ? 'أخطاء الحزمة' : 'Bundle Errors'}
           </span>
           <p
-            className="ltr-isolate mt-1 font-mono text-xl font-bold"
+            className="mt-1 font-mono text-xl font-bold"
             style={{ color: bundleAudit.errors.length === 0 ? 'var(--color-success)' : 'var(--color-error)' }}
           >
-            {bundleAudit.errors.length}
+            <span className="ltr-isolate inline-block">{bundleAudit.errors.length}</span>
           </p>
         </div>
         <div>
@@ -249,26 +277,26 @@ export const AuthorPreviewPage: React.FC = () => {
             {lang === 'ar' ? 'تحذيرات' : 'Warnings'}
           </span>
           <p
-            className="ltr-isolate mt-1 font-mono text-xl font-bold"
+            className="mt-1 font-mono text-xl font-bold"
             style={{ color: bundleAudit.warnings.length === 0 ? 'var(--color-success)' : 'var(--color-warning)' }}
           >
-            {bundleAudit.warnings.length}
+            <span className="ltr-isolate inline-block">{bundleAudit.warnings.length}</span>
           </p>
         </div>
         <div>
           <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
             {lang === 'ar' ? 'الدروس المسجلة' : 'Lessons'}
           </span>
-          <p className="ltr-isolate mt-1 font-mono text-xl font-bold" style={{ color: 'var(--color-text-primary)' }}>
-            {allLessons.length}
+          <p className="mt-1 font-mono text-xl font-bold" style={{ color: 'var(--color-text-primary)' }}>
+            <span className="ltr-isolate inline-block">{allLessons.length}</span>
           </p>
         </div>
         <div>
           <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
             {lang === 'ar' ? 'بنك الأسئلة' : 'Checkpoints'}
           </span>
-          <p className="ltr-isolate mt-1 font-mono text-xl font-bold" style={{ color: 'var(--color-text-primary)' }}>
-            {allQuestions.length}
+          <p className="mt-1 font-mono text-xl font-bold" style={{ color: 'var(--color-text-primary)' }}>
+            <span className="ltr-isolate inline-block">{allQuestions.length}</span>
           </p>
         </div>
       </section>
@@ -365,7 +393,7 @@ export const AuthorPreviewPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => navigate(`/lesson/${lesson.slug}`)}
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border px-3 text-xs font-semibold"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border px-3 text-xs font-semibold"
                           style={{
                             backgroundColor: 'var(--color-surface-2)',
                             borderColor: 'var(--color-border)',
@@ -407,7 +435,7 @@ export const AuthorPreviewPage: React.FC = () => {
           <div className="min-w-0 space-y-3 lg:col-span-5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
-                <FileCode2 className="h-4 w-4" style={{ color: 'var(--color-cyan)' }} />
+                <FileCode2 className="h-4 w-4" style={{ color: 'var(--color-accent-text)' }} />
                 <span>{lang === 'ar' ? 'مخطط الدرس (JSON v2)' : 'Lesson JSON Schema v2'}</span>
               </div>
               <button
@@ -416,8 +444,10 @@ export const AuthorPreviewPage: React.FC = () => {
                   setDraftJson(JSON.stringify(SAMPLE_DRAFT_LESSON, null, 2));
                   setPreviewStep(0);
                   setPreviewCompleted([]);
+                  setPreviewReflection('');
+                  setPreviewReflectionSaved(false);
                 }}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border px-2.5 text-xs font-medium"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-xs font-medium"
                 style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -449,7 +479,14 @@ export const AuthorPreviewPage: React.FC = () => {
                 style={{ backgroundColor: 'var(--color-warning-bg)', borderColor: 'var(--color-error)', color: 'var(--color-error)' }}
               >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span className="ltr-isolate font-mono">{parsedDraft.parseError}</span>
+                <div className="ltr-isolate font-mono space-y-0.5">
+                  <p>{parsedDraft.parseError}</p>
+                  {parsedDraft.errorLoc && (
+                    <p className="text-[11px]">
+                      Line {parsedDraft.errorLoc.line}, Column {parsedDraft.errorLoc.col}
+                    </p>
+                  )}
+                </div>
               </div>
             ) : draftErrors.length > 0 ? (
               <div
@@ -459,28 +496,36 @@ export const AuthorPreviewPage: React.FC = () => {
               >
                 {draftErrors.map((err, i) => (
                   <p key={i} className="ltr-isolate font-mono">
-                    {err.code}: {err.message}
+                    [{err.severity.toUpperCase()}] {err.path ? `${err.path} • ` : ''}{err.code}: {err.message}
                   </p>
                 ))}
               </div>
             ) : (
               <div
-                className="flex items-center gap-2 rounded-xl border p-3 text-xs font-semibold"
+                role="status"
+                className="space-y-1 rounded-xl border p-3 text-xs font-semibold"
                 style={{ backgroundColor: 'var(--color-success-bg)', borderColor: 'var(--color-success)', color: 'var(--color-success)' }}
               >
-                <CheckCircle2 className="h-4 w-4" />
-                <span>
-                  {lang === 'ar'
-                    ? 'المسودة صالحة ومتوافقة مع Schema v2 (0 أخطاء)'
-                    : 'Draft valid against Schema v2 (0 errors)'}
-                </span>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>
+                    {lang === 'ar'
+                      ? `المسودة صالحة ومتوافقة مع Schema v2 (0 أخطاء${draftWarnings.length > 0 ? `، ${draftWarnings.length} تحذير` : ''})`
+                      : `Draft valid against Schema v2 (0 errors${draftWarnings.length > 0 ? `, ${draftWarnings.length} warning(s)` : ''})`}
+                  </span>
+                </div>
+                {draftWarnings.map((w, i) => (
+                  <p key={i} className="ltr-isolate font-mono text-[11px]" style={{ color: 'var(--color-warning)' }}>
+                    [WARNING] {w.path ? `${w.path} • ` : ''}{w.code}: {w.message}
+                  </p>
+                ))}
               </div>
             )}
           </div>
 
           {/* Live Rendered Preview */}
           <div className="min-w-0 space-y-4 lg:col-span-7">
-            {parsedDraft.lesson && parsedDraft.lesson.blocks.length > 0 ? (
+            {parsedDraft.lesson && blocksList.length > 0 && draftErrors.length === 0 ? (
               <div
                 className="rounded-2xl border p-4 sm:p-6"
                 style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
@@ -495,12 +540,12 @@ export const AuthorPreviewPage: React.FC = () => {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {parsedDraft.lesson.blocks.map((blk, idx) => (
+                    {blocksList.map((blk, idx) => (
                       <button
-                        key={blk.id}
+                        key={blk.id ?? idx}
                         type="button"
                         onClick={() => setPreviewStep(idx)}
-                        className="min-h-[34px] rounded-lg border px-2.5 text-xs font-semibold"
+                        className="min-h-[44px] rounded-lg border px-3 text-xs font-semibold"
                         style={{
                           backgroundColor: idx === safePreviewStep ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
                           borderColor: idx === safePreviewStep ? 'var(--color-cyan)' : 'var(--color-border)',
@@ -514,23 +559,48 @@ export const AuthorPreviewPage: React.FC = () => {
                 </div>
 
                 <LessonBlockRenderer
+                  key={blocksList[safePreviewStep].id ?? `preview-${safePreviewStep}`}
                   lesson={parsedDraft.lesson}
-                  block={parsedDraft.lesson.blocks[safePreviewStep]}
+                  block={blocksList[safePreviewStep]}
                   lang={lang}
-                  isCompleted={previewCompleted.includes(parsedDraft.lesson.blocks[safePreviewStep].id)}
+                  isCompleted={previewCompleted.includes(blocksList[safePreviewStep].id)}
                   completedExercises={[]}
                   questionsById={QUIZ_QUESTIONS}
                   exercisesById={TERMINAL_EXERCISES}
-                  reflectionText=""
-                  onReflectionChange={() => {}}
-                  onSaveReflection={() => {}}
-                  reflectionSaved={false}
+                  reflectionText={previewReflection}
+                  onReflectionChange={(text) => {
+                    setPreviewReflection(text);
+                    setPreviewReflectionSaved(false);
+                  }}
+                  onSaveReflection={() => setPreviewReflectionSaved(true)}
+                  reflectionSaved={previewReflectionSaved}
                   onMarkBlockCompleted={(id) =>
                     setPreviewCompleted((prev) => (prev.includes(id) ? prev : [...prev, id]))
                   }
                   onMarkExerciseCompleted={() => {}}
                   onNavigate={navigate}
                 />
+
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4" style={{ borderColor: 'var(--color-border)' }}>
+                  <button
+                    type="button"
+                    disabled={safePreviewStep === 0}
+                    onClick={() => setPreviewStep(Math.max(0, safePreviewStep - 1))}
+                    className="min-h-[44px] rounded-full border px-4 text-xs font-semibold disabled:opacity-40"
+                    style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
+                  >
+                    {lang === 'ar' ? 'السابق' : 'Previous'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safePreviewStep >= blocksList.length - 1}
+                    onClick={() => setPreviewStep(Math.min(blocksList.length - 1, safePreviewStep + 1))}
+                    className="min-h-[44px] rounded-full px-5 text-xs font-bold disabled:opacity-40"
+                    style={{ backgroundColor: 'var(--color-action-primary)', color: 'var(--color-action-primary-fg)' }}
+                  >
+                    {lang === 'ar' ? 'التالي' : 'Next Block'}
+                  </button>
+                </div>
               </div>
             ) : (
               <div
@@ -538,8 +608,8 @@ export const AuthorPreviewPage: React.FC = () => {
                 style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)', color: 'var(--color-text-muted)' }}
               >
                 {lang === 'ar'
-                  ? 'أصلح صيغة JSON في المحرر لعرض المعاينة الحية للدرس.'
-                  : 'Fix JSON syntax in the editor to render the live lesson preview.'}
+                  ? 'أصلح صيغة JSON أو أخطاء المخطط في المحرر لعرض المعاينة الحية للدرس.'
+                  : 'Fix JSON syntax or schema errors in the editor to render the live lesson preview.'}
               </div>
             )}
           </div>

@@ -193,7 +193,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
             <button
               type="button"
               onClick={() => setRevealedHints((h) => Math.min(effectiveHints.length, h + 1))}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors"
               style={{
                 backgroundColor: 'var(--color-surface-1)',
                 borderColor: 'var(--color-border)',
@@ -209,7 +209,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors"
             style={{
               backgroundColor: 'var(--color-surface-1)',
               borderColor: 'var(--color-border)',
@@ -270,6 +270,13 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
           ))}
         </div>
       )}
+
+      {/* Live Screen Reader Command Output Announcement */}
+      <div className="sr-only" role="log" aria-live="polite">
+        {history.length > 0
+          ? `${history[history.length - 1].cmd}: ${history[history.length - 1].output}`
+          : ''}
+      </div>
 
       {/* Output Screen (always LTR for shell accuracy) */}
       <div
@@ -336,7 +343,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
             }}
             aria-label={lang === 'ar' ? 'أدخل أمر Linux في المحاكي' : 'Enter simulated Linux command'}
             placeholder="type a command (e.g. ls -la)..."
-            className="w-full bg-transparent font-mono text-xs text-[#F4F7FC] outline-none placeholder:text-[#64748B] sm:text-sm"
+            className="w-full bg-transparent font-mono text-xs text-[#F4F7FC] outline-none placeholder:text-[#94A3B8] sm:text-sm"
             autoComplete="off"
             spellCheck={false}
           />
@@ -356,7 +363,7 @@ export const SimulatedTerminal: React.FC<SimulatedTerminalProps> = ({
             key={qc}
             type="button"
             onClick={() => runCommand(qc)}
-            className="rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors hover:opacity-90"
+            className="min-h-[38px] rounded-lg border px-3 py-1.5 font-mono text-[11px] transition-colors hover:opacity-90"
             style={{
               backgroundColor: 'var(--color-surface-1)',
               borderColor: 'var(--color-border)',

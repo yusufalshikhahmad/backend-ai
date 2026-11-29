@@ -66,7 +66,7 @@ const FilesystemExplorerViz: React.FC<{ lang: Language; onComplete: () => void }
             setCwd('/home/engineer/ai-backend');
             recordStep('home');
           }}
-          className="ltr-isolate min-h-[38px] rounded-lg border px-3 font-mono text-xs font-semibold"
+          className="ltr-isolate min-h-[44px] rounded-lg border px-3 font-mono text-xs font-semibold"
           style={{
             backgroundColor: cwd === '/home/engineer/ai-backend' ? 'var(--color-surface-3)' : 'var(--color-surface-1)',
             borderColor: cwd === '/home/engineer/ai-backend' ? 'var(--color-cyan)' : 'var(--color-border)',
@@ -81,7 +81,7 @@ const FilesystemExplorerViz: React.FC<{ lang: Language; onComplete: () => void }
             setCwd('/home/engineer/ai-backend/services/rag-api');
             recordStep('rag');
           }}
-          className="ltr-isolate min-h-[38px] rounded-lg border px-3 font-mono text-xs font-semibold"
+          className="ltr-isolate min-h-[44px] rounded-lg border px-3 font-mono text-xs font-semibold"
           style={{
             backgroundColor: cwd.endsWith('rag-api') ? 'var(--color-surface-3)' : 'var(--color-surface-1)',
             borderColor: cwd.endsWith('rag-api') ? 'var(--color-cyan)' : 'var(--color-border)',
@@ -96,7 +96,7 @@ const FilesystemExplorerViz: React.FC<{ lang: Language; onComplete: () => void }
             setCwd('/home/engineer/ai-backend/configs');
             recordStep('configs');
           }}
-          className="ltr-isolate min-h-[38px] rounded-lg border px-3 font-mono text-xs font-semibold"
+          className="ltr-isolate min-h-[44px] rounded-lg border px-3 font-mono text-xs font-semibold"
           style={{
             backgroundColor: cwd.endsWith('configs') ? 'var(--color-surface-3)' : 'var(--color-surface-1)',
             borderColor: cwd.endsWith('configs') ? 'var(--color-cyan)' : 'var(--color-border)',
@@ -112,7 +112,7 @@ const FilesystemExplorerViz: React.FC<{ lang: Language; onComplete: () => void }
             setShowHidden((s) => !s);
             recordStep('ls-la');
           }}
-          className="ltr-isolate inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 font-mono text-xs font-semibold"
+          className="ltr-isolate inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 font-mono text-xs font-semibold"
           style={{
             backgroundColor: showHidden ? 'var(--color-surface-3)' : 'var(--color-surface-1)',
             borderColor: showHidden ? 'var(--color-success)' : 'var(--color-border)',
@@ -300,7 +300,7 @@ const VenvUvCompareViz: React.FC<{ lang: Language; onComplete: () => void }> = (
             type="button"
             aria-pressed={selected === mode}
             onClick={() => pick(mode)}
-            className="ltr-isolate min-h-[40px] rounded-xl border px-3.5 font-mono text-xs font-semibold"
+            className="ltr-isolate min-h-[44px] rounded-xl border px-3.5 font-mono text-xs font-semibold"
             style={{
               backgroundColor: selected === mode ? 'var(--color-surface-3)' : 'var(--color-surface-1)',
               borderColor: selected === mode ? 'var(--color-cyan)' : 'var(--color-border)',
@@ -473,7 +473,7 @@ const DockerLifecycleViz: React.FC<{ lang: Language; onComplete: () => void }> =
             type="button"
             aria-pressed={stage === s}
             onClick={() => selectStage(s)}
-            className="ltr-isolate inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 font-mono text-xs font-semibold"
+            className="ltr-isolate inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 font-mono text-xs font-semibold"
             style={{
               backgroundColor: stage === s ? 'var(--color-surface-3)' : 'var(--color-surface-1)',
               borderColor: stage === s ? 'var(--color-cyan)' : 'var(--color-border)',
@@ -609,7 +609,7 @@ export const InteractiveVisualizationBlock: React.FC<InteractiveVizProps> = ({
       style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--color-cyan)' }}>
+        <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--color-accent-text)' }}>
           <Layers className="h-4 w-4" />
           <span>{lang === 'ar' ? 'محاكاة تفاعلية موجّهة' : 'Interactive Concept Simulation'}</span>
         </div>

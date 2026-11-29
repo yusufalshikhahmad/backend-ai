@@ -121,7 +121,7 @@ export const HomePage: React.FC = () => {
   const primaryProjectReadiness = evaluateProjectReadiness(primaryProject, learner, LESSONS);
 
   return (
-    <div className="academy-grid-bg">
+    <main className="academy-grid-bg">
       {/* Hero & Dominant Prompt Composer */}
       <section className="mx-auto max-w-[1000px] px-4 pb-12 pt-10 text-center sm:px-6 sm:pt-16">
         <div
@@ -392,6 +392,9 @@ export const HomePage: React.FC = () => {
         </div>
 
         {/* 3 Feature Cards (matching home-prompt-first.svg) */}
+        <h2 className="sr-only">
+          {lang === 'ar' ? 'قدرات المنصة الرئيسية' : 'Core Academy Capabilities'}
+        </h2>
         <div className="grid gap-4 md:grid-cols-3">
           {[
             {
@@ -470,6 +473,6 @@ export const HomePage: React.FC = () => {
           </button>
         </div>
       </section>
-    </div>
+    </main>
   );
 };

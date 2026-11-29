@@ -109,7 +109,7 @@ export const CodeTraceBlock: React.FC<CodeTraceBlockProps> = ({
           className="rounded-xl border p-3.5 text-sm"
           style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
         >
-          <p className="text-xs font-bold" style={{ color: 'var(--color-cyan)' }}>
+          <p className="text-xs font-bold" style={{ color: 'var(--color-accent-text)' }}>
             {lang === 'ar' ? `تفسير السطر ${activeIdx + 1}:` : `Line ${activeIdx + 1} explanation:`}
           </p>
           <p className="mt-1 leading-relaxed" style={{ color: 'var(--color-text-primary)' }}>
@@ -129,7 +129,7 @@ export const CodeTraceBlock: React.FC<CodeTraceBlockProps> = ({
             type="button"
             disabled={activeIdx === 0}
             onClick={() => visitStep(activeIdx - 1)}
-            className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border px-3 text-xs font-semibold disabled:opacity-40"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs font-semibold disabled:opacity-40"
             style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
           >
             <PrevIcon className="h-4 w-4" />
@@ -139,7 +139,7 @@ export const CodeTraceBlock: React.FC<CodeTraceBlockProps> = ({
             type="button"
             disabled={activeIdx === steps.length - 1}
             onClick={() => visitStep(activeIdx + 1)}
-            className="inline-flex min-h-[40px] items-center gap-1 rounded-xl px-4 text-xs font-bold disabled:opacity-40"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-4 text-xs font-bold disabled:opacity-40"
             style={{ backgroundColor: 'var(--color-action-primary)', color: 'var(--color-action-primary-fg)' }}
           >
             <span>{lang === 'ar' ? 'الخطوة التالية' : 'Next Line'}</span>
@@ -153,7 +153,7 @@ export const CodeTraceBlock: React.FC<CodeTraceBlockProps> = ({
             setActiveIdx(0);
             setVisitedIndices(new Set([0]));
           }}
-          className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-3 text-xs"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3 text-xs"
           style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}
         >
           <RotateCcw className="h-3.5 w-3.5" />

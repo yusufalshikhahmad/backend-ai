@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   CURRENT_SCHEMA_VERSION,
   DEFAULT_LEARNER_STATE,
+  PREFERENCE_STORAGE_KEYS,
+  createDefaultLearnerState,
   parseAndMigrateLearnerState,
 } from './learnerStore';
 
@@ -10,6 +12,19 @@ test('returns default state for null or corrupted JSON', () => {
   assert.deepEqual(parseAndMigrateLearnerState(null), DEFAULT_LEARNER_STATE);
   assert.deepEqual(parseAndMigrateLearnerState('{corrupted-json'), DEFAULT_LEARNER_STATE);
   assert.deepEqual(parseAndMigrateLearnerState('"just-a-string"'), DEFAULT_LEARNER_STATE);
+});
+
+test('createDefaultLearnerState returns isolated fresh state objects', () => {
+  const a = createDefaultLearnerState();
+  const b = createDefaultLearnerState();
+  a.completedLabs.push('linux-aib100');
+  a.completedBlockIds['test'] = ['b1'];
+  assert.deepEqual(b.completedLabs, []);
+  assert.deepEqual(b.completedBlockIds, {});
+  assert.deepEqual(DEFAULT_LEARNER_STATE.completedLabs, []);
+  assert.ok(PREFERENCE_STORAGE_KEYS.includes('ai_eng_lang'));
+  assert.ok(PREFERENCE_STORAGE_KEYS.includes('ai_eng_theme'));
+  assert.ok(PREFERENCE_STORAGE_KEYS.includes('ai_eng_reduced_motion'));
 });
 
 test('migrates unversioned v1 state cleanly to schemaVersion 2 and sanitizes invalid entries', () => {
@@ -94,3 +109,4 @@ test('migrates v3 openedLessons, attemptHistory, and reviewConfig cleanly while 
   assert.equal(loaded.reviewConfig.cleanBaseDays, 5);
   assert.equal(loaded.reviewConfig.prioritizeFailed, false);
 });
+

@@ -183,8 +183,9 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
                   <button
                     key={exId}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setSelectedExerciseId(exId)}
-                    className="flex min-w-0 items-center justify-between gap-2 rounded-xl border p-3 text-start text-xs font-semibold transition-colors"
+                    className="flex min-h-[44px] min-w-0 items-center justify-between gap-2 rounded-xl border p-3 text-start text-xs font-semibold transition-colors"
                     style={{
                       backgroundColor: active ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
                       borderColor: active ? 'var(--color-cyan)' : 'var(--color-border)',
@@ -417,11 +418,12 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
                 <button
                   key={tool}
                   type="button"
+                  aria-pressed={selectedTool === tool}
                   onClick={() => {
                     setSelectedTool(tool);
                     setAgentStep(0);
                   }}
-                  className="ltr-isolate min-h-[40px] rounded-xl border px-3.5 font-mono text-xs font-semibold"
+                  className="ltr-isolate min-h-[44px] rounded-xl border px-3.5 font-mono text-xs font-semibold"
                   style={{
                     backgroundColor: selectedTool === tool ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
                     borderColor: selectedTool === tool ? 'var(--color-cyan)' : 'var(--color-border)',
@@ -499,11 +501,12 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
                   <button
                     key={opt.id}
                     type="button"
+                    aria-pressed={agentChallengeChoice === opt.id}
                     onClick={() => {
                       setAgentChallengeChoice(opt.id);
                       if (opt.id === 'block') markLabCompleted('agent-loop');
                     }}
-                    className="min-h-[42px] rounded-xl border px-4 text-xs font-semibold sm:text-sm"
+                    className="min-h-[44px] rounded-xl border px-4 text-xs font-semibold sm:text-sm"
                     style={{
                       backgroundColor: agentChallengeChoice === opt.id ? 'var(--color-surface-3)' : 'var(--color-surface-2)',
                       borderColor: agentChallengeChoice === opt.id ? 'var(--color-cyan)' : 'var(--color-border)',

@@ -39,13 +39,17 @@ export function evaluateCourseEvidenceStatus(
     const attempt = state.attempts[q.id];
     return attempt && !attempt.isDemo && attempt.correctness === 'correct';
   }).length;
+  const objectiveIndependentCount = courseQuestions.filter((q) => {
+    const attempt = state.attempts[q.id];
+    return attempt && !attempt.isDemo && attempt.correctness === 'correct' && attempt.hintCount === 0;
+  }).length;
 
   const allLessonsComplete = totalBlocks > 0 && completedBlocks === totalBlocks;
   const allLabsComplete = labSlugs.size === 0 || labsDone === labSlugs.size;
-  const allObjectiveQuizzesPassed =
-    courseQuestions.length === 0 || objectiveCorrectCount === courseQuestions.length;
+  const allObjectiveQuizzesMastered =
+    courseQuestions.length === 0 || objectiveIndependentCount === courseQuestions.length;
 
-  if ((totalBlocks > 0 || labSlugs.size > 0) && allLessonsComplete && allLabsComplete && allObjectiveQuizzesPassed) {
+  if ((totalBlocks > 0 || labSlugs.size > 0) && allLessonsComplete && allLabsComplete && allObjectiveQuizzesMastered) {
     return 'mastered';
   }
   if (labsDone > 0 || objectiveCorrectCount > 0 || (totalBlocks > 0 && completedBlocks >= Math.ceil(totalBlocks / 2))) {

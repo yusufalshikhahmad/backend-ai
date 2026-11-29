@@ -94,5 +94,33 @@ test('validateSingleLessonDraft validates standalone v2 drafts for Author Previe
       projects: PROJECTS,
     }
   );
-  assert.ok(badIssues.some((i) => i.category === 'missing_translation'));
+  assert.ok(badIssues.some((i) => i.category === 'missing_translation' && i.path === 'title / subtitle'));
+
+  const ctx = {
+    courses: COURSES,
+    questionsById: QUIZ_QUESTIONS,
+    exercisesById: TERMINAL_EXERCISES,
+    projects: PROJECTS,
+  };
+
+  // Rejects arrays / primitives cleanly
+  const arrayIssues = validateSingleLessonDraft([], ctx);
+  assert.ok(arrayIssues.some((i) => i.severity === 'error' && i.path === 'root'));
+
+  // Rejects empty blocks[], invalid courseCode/courseSlug, malformed references, and invalid nextLabSlug
+  const malformedDraft = {
+    ...sample,
+    courseCode: 'NOPE-999',
+    courseSlug: 'missing-course',
+    nextLabSlug: 'unknown-lab',
+    references: [{ title: { ar: '', en: 'Doc' }, url: 'http://insecure.local' }],
+    blocks: [],
+  };
+  const malformedIssues = validateSingleLessonDraft(malformedDraft, ctx);
+  assert.ok(malformedIssues.some((i) => i.category === 'missing_pedagogy' && i.path === 'blocks'));
+  assert.ok(malformedIssues.some((i) => i.category === 'invalid_reference' && i.path === 'courseCode'));
+  assert.ok(malformedIssues.some((i) => i.category === 'invalid_reference' && i.path === 'courseSlug'));
+  assert.ok(malformedIssues.some((i) => i.category === 'invalid_reference' && i.path === 'nextLabSlug'));
+  assert.ok(malformedIssues.some((i) => i.category === 'missing_source' && i.path === 'references[0]'));
 });
+

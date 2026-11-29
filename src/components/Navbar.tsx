@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Compass,
   Terminal,
@@ -17,6 +17,19 @@ import { useAcademy } from '../context/AcademyContext';
 export const Navbar: React.FC = () => {
   const { lang, toggleLang, theme, toggleTheme, route, navigate } = useAcademy();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   const navItems = [
     {
@@ -85,7 +98,7 @@ export const Navbar: React.FC = () => {
         </button>
 
         {/* Desktop Nav */}
-        <nav aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'} className="hidden items-center gap-1 md:flex">
+        <nav aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'} className="hidden items-center gap-1 lg:flex">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = item.match(route);
@@ -165,11 +178,12 @@ export const Navbar: React.FC = () => {
           </button>
 
           <button
+            ref={menuButtonRef}
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
             aria-expanded={mobileOpen}
             aria-label={lang === 'ar' ? 'قائمة التنقل' : 'Navigation menu'}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border md:hidden"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border lg:hidden"
             style={{
               backgroundColor: 'var(--color-surface-1)',
               borderColor: 'var(--color-border)',
@@ -184,7 +198,7 @@ export const Navbar: React.FC = () => {
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div
-          className="border-t px-4 py-3 md:hidden"
+          className="border-t px-4 py-3 lg:hidden"
           style={{
             backgroundColor: 'var(--color-surface-1)',
             borderColor: 'var(--color-border)',
@@ -199,6 +213,7 @@ export const Navbar: React.FC = () => {
                   key={item.path}
                   type="button"
                   onClick={() => handleNav(item.path)}
+                  aria-current={active ? 'page' : undefined}
                   className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm font-medium"
                   style={{
                     backgroundColor: active ? 'var(--color-surface-2)' : 'transparent',
@@ -213,10 +228,11 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => handleNav('/profile')}
+              aria-current={route === '/profile' ? 'page' : undefined}
               className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-start text-sm font-medium"
               style={{
                 backgroundColor: route === '/profile' ? 'var(--color-surface-2)' : 'transparent',
-                color: 'var(--color-text-secondary)',
+                color: route === '/profile' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
               }}
             >
               <Settings className="h-4 w-4 shrink-0" />

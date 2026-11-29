@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Sun, Moon, Languages, Eye, Trash2, ShieldAlert, Download } from 'lucide-react';
+import { Sun, Moon, Languages, Eye, Trash2, ShieldAlert, Download, ShieldCheck } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { PREFERENCE_STORAGE_KEYS, STORAGE_KEY } from '../state/learnerStore';
 
 export const ProfilePage: React.FC = () => {
   const {
@@ -11,10 +12,11 @@ export const ProfilePage: React.FC = () => {
     reducedMotion,
     setReducedMotion,
     resetAllProgress,
+    deleteAllLocalData,
     learner,
   } = useAcademy();
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [resetDone, setResetDone] = useState(false);
+  const [confirmMode, setConfirmMode] = useState<'none' | 'reset' | 'delete_all'>('none');
+  const [statusMsg, setStatusMsg] = useState<'none' | 'reset' | 'deleted_all'>('none');
 
   const completedBlocksTotal = Object.values(learner.completedBlockIds).reduce((a, b) => a + b.length, 0);
 
@@ -185,36 +187,61 @@ export const ProfilePage: React.FC = () => {
                 <span>{lang === 'ar' ? 'تصدير التقدم (JSON)' : 'Export Progress (JSON)'}</span>
               </button>
 
-              {!confirmReset ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmReset(true);
-                    setResetDone(false);
-                  }}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-xs font-semibold sm:text-sm"
-                  style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-error)' }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                  <span>{lang === 'ar' ? 'إعادة ضبط التقدم المحلي' : 'Reset Local Progress'}</span>
-                </button>
+              {confirmMode === 'none' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmMode('reset');
+                      setStatusMsg('none');
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-xs font-semibold sm:text-sm"
+                    style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-warning)' }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>{lang === 'ar' ? 'إعادة ضبط التقدم المحلي' : 'Reset Learning Progress'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmMode('delete_all');
+                      setStatusMsg('none');
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-xs font-semibold sm:text-sm"
+                    style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-error)', color: 'var(--color-error)' }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>{lang === 'ar' ? 'حذف جميع البيانات والتفضيلات' : 'Delete All Local Data & Preferences'}</span>
+                  </button>
+                </>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
-                      resetAllProgress();
-                      setConfirmReset(false);
-                      setResetDone(true);
+                      if (confirmMode === 'delete_all') {
+                        deleteAllLocalData();
+                        setStatusMsg('deleted_all');
+                      } else {
+                        resetAllProgress();
+                        setStatusMsg('reset');
+                      }
+                      setConfirmMode('none');
                     }}
                     className="min-h-[44px] rounded-xl px-4 text-xs font-bold text-white"
                     style={{ backgroundColor: 'var(--color-error)' }}
                   >
-                    {lang === 'ar' ? 'تأكيد المسح' : 'Confirm Reset'}
+                    {confirmMode === 'delete_all'
+                      ? lang === 'ar'
+                        ? 'تأكيد الحذف الكامل'
+                        : 'Confirm Full Delete'
+                      : lang === 'ar'
+                        ? 'تأكيد المسح'
+                        : 'Confirm Reset'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setConfirmReset(false)}
+                    onClick={() => setConfirmMode('none')}
                     className="min-h-[44px] rounded-xl border px-4 text-xs font-semibold"
                     style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
                   >
@@ -223,11 +250,35 @@ export const ProfilePage: React.FC = () => {
                 </div>
               )}
 
-              {resetDone && (
-                <span className="text-xs font-semibold" style={{ color: 'var(--color-success)' }}>
-                  {lang === 'ar' ? 'تم مسح التقدم المحلي بنجاح.' : 'Local progress cleared.'}
+              {statusMsg === 'reset' && (
+                <span role="status" className="text-xs font-semibold" style={{ color: 'var(--color-success)' }}>
+                  {lang === 'ar' ? 'تم مسح التقدم المحلي بنجاح (مع الإبقاء على تفضيلات العرض).' : 'Learning progress cleared (display preferences preserved).'}
                 </span>
               )}
+              {statusMsg === 'deleted_all' && (
+                <span role="status" className="text-xs font-semibold" style={{ color: 'var(--color-success)' }}>
+                  {lang === 'ar' ? 'تم حذف جميع بيانات التقدم وتفضيلات المتصفح بالكامل.' : 'All local progress and browser preference keys deleted.'}
+                </span>
+              )}
+            </div>
+
+            {/* Local Privacy & Data Inventory */}
+            <div
+              className="mt-5 rounded-xl border p-4 text-xs space-y-1.5"
+              style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+            >
+              <div className="flex items-center gap-2 font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                <ShieldCheck className="h-4 w-4 shrink-0" style={{ color: 'var(--color-success)' }} />
+                <span>{lang === 'ar' ? 'الخصوصية وتخزين المتصفح المحلي' : 'Local Privacy & Storage Disclosure'}</span>
+              </div>
+              <p style={{ color: 'var(--color-text-secondary)' }}>
+                {lang === 'ar'
+                  ? 'تعمل هذه النسخة دون خادم أو تسجيل دخول أو تتبع أو تحليلات. لا يغادر أي سجل تعلم أو ملاحظة تأمل متصفحك. لتصدير نسخة احتياطية قبل تجربة متصفح أو جهاز آخر، استخدم زر التصدير أعلاه.'
+                  : 'No backend, login, cookies, or third-party telemetry are used. All progress and reflections remain strictly inside this browser profile. Export JSON above to back up or transfer between browsers.'}
+              </p>
+              <p className="ltr-isolate font-mono text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+                Keys: {[STORAGE_KEY, ...PREFERENCE_STORAGE_KEYS].join(', ')}
+              </p>
             </div>
           </div>
         </div>

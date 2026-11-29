@@ -119,7 +119,17 @@ export interface ProjectReadinessReport {
 export function isValidArtifactUrl(rawUrl: string): boolean {
   const trimmed = rawUrl.trim();
   if (trimmed.length < 12) return false;
-  return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed);
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      parsed.hostname.includes('.') &&
+      !parsed.hostname.startsWith('.') &&
+      !parsed.hostname.endsWith('.')
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function evaluateProjectReadiness(

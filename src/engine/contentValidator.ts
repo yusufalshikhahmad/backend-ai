@@ -23,6 +23,8 @@ export interface ContentValidationIssue {
     | 'schema_version';
   code: string;
   message: string;
+  path?: string;
+  blockIndex?: number;
 }
 
 export interface ContentBundle {
@@ -51,10 +53,11 @@ const ALLOWED_TIERS: ReadonlySet<ContentTier> = new Set([
 ]);
 
 function hasBothLanguages(t?: { ar?: string; en?: string }): boolean {
-  return Boolean(t && t.ar?.trim() && t.en?.trim());
+  return Boolean(t && typeof t.ar === 'string' && typeof t.en === 'string' && t.ar.trim() && t.en.trim());
 }
 
 function isValidHttpsUrl(raw: string): boolean {
+  if (typeof raw !== 'string') return false;
   return /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(raw.trim());
 }
 
@@ -64,24 +67,54 @@ function validateLessonBlocks(
   blockIds: Set<string>,
   issues: ContentValidationIssue[]
 ): void {
-  for (const blk of lesson.blocks) {
-    const scopedBlockKey = `${lesson.slug}:${blk.id}`;
-    if (blockIds.has(blk.id)) {
+  for (let blockIndex = 0; blockIndex < lesson.blocks.length; blockIndex++) {
+    const blk = lesson.blocks[blockIndex];
+    const basePath = `blocks[${blockIndex}]`;
+
+    if (!blk || typeof blk !== 'object' || Array.isArray(blk)) {
       issues.push({
         severity: 'error',
-        category: 'duplicate_id',
-        code: scopedBlockKey,
-        message: `Duplicate block id ${blk.id} (found in ${lesson.slug})`,
+        category: 'schema_version',
+        code: `${lesson.slug}:block-${blockIndex}`,
+        path: basePath,
+        blockIndex,
+        message: `Block at index ${blockIndex} must be a JSON object`,
       });
+      continue;
     }
-    blockIds.add(blk.id);
+
+    const scopedBlockKey = `${lesson.slug}:${blk.id || `index-${blockIndex}`}`;
+    if (!blk.id || typeof blk.id !== 'string' || !blk.id.trim()) {
+      issues.push({
+        severity: 'error',
+        category: 'schema_version',
+        code: scopedBlockKey,
+        path: `${basePath}.id`,
+        blockIndex,
+        message: `Block at index ${blockIndex} is missing a non-empty string id`,
+      });
+    } else {
+      if (blockIds.has(blk.id)) {
+        issues.push({
+          severity: 'error',
+          category: 'duplicate_id',
+          code: scopedBlockKey,
+          path: `${basePath}.id`,
+          blockIndex,
+          message: `Duplicate block id ${blk.id} (found in ${lesson.slug})`,
+        });
+      }
+      blockIds.add(blk.id);
+    }
 
     if (!ALLOWED_BLOCK_TYPES.includes(blk.type)) {
       issues.push({
         severity: 'error',
         category: 'unsupported_block',
         code: scopedBlockKey,
-        message: `Unsupported block type "${blk.type}" in ${lesson.slug}`,
+        path: `${basePath}.type`,
+        blockIndex,
+        message: `Unsupported block type "${String(blk.type)}" in ${lesson.slug}`,
       });
     }
 
@@ -90,7 +123,9 @@ function validateLessonBlocks(
         severity: 'error',
         category: 'schema_version',
         code: scopedBlockKey,
-        message: `Invalid block tier "${blk.tier}" in ${lesson.slug}`,
+        path: `${basePath}.tier`,
+        blockIndex,
+        message: `Invalid block tier "${String(blk.tier)}" in ${lesson.slug}`,
       });
     }
 
@@ -99,6 +134,8 @@ function validateLessonBlocks(
         severity: 'error',
         category: 'missing_translation',
         code: scopedBlockKey,
+        path: `${basePath}.title`,
+        blockIndex,
         message: `Block ${scopedBlockKey} missing bilingual title`,
       });
     }
@@ -107,6 +144,8 @@ function validateLessonBlocks(
         severity: 'error',
         category: 'missing_translation',
         code: scopedBlockKey,
+        path: `${basePath}.body`,
+        blockIndex,
         message: `Block ${scopedBlockKey} has partial body translation`,
       });
     }
@@ -117,6 +156,8 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'invalid_reference',
           code: scopedBlockKey,
+          path: `${basePath}.quizQuestionId`,
+          blockIndex,
           message: `Assessment block ${scopedBlockKey} references missing question ${blk.quizQuestionId}`,
         });
       } else if (blk.type === 'matching' && bundle.questionsById[blk.quizQuestionId].type !== 'matching') {
@@ -124,6 +165,8 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'invalid_reference',
           code: scopedBlockKey,
+          path: `${basePath}.quizQuestionId`,
+          blockIndex,
           message: `Matching block ${scopedBlockKey} must reference a question of type 'matching'`,
         });
       }
@@ -135,6 +178,8 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'invalid_reference',
           code: scopedBlockKey,
+          path: `${basePath}.terminalConfig.exerciseId`,
+          blockIndex,
           message: `Terminal block ${scopedBlockKey} references missing exercise ${blk.terminalConfig.exerciseId}`,
         });
       }
@@ -143,6 +188,8 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'missing_pedagogy',
           code: scopedBlockKey,
+          path: `${basePath}.terminalConfig.hints`,
+          blockIndex,
           message: `Terminal block ${scopedBlockKey} missing progressive hints`,
         });
       }
@@ -155,6 +202,8 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'missing_pedagogy',
           code: scopedBlockKey,
+          path: `${basePath}.predictionConfig`,
+          blockIndex,
           message: `Prediction block ${scopedBlockKey} missing prompt, hint, or explanation`,
         });
       }
@@ -167,14 +216,22 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'missing_pedagogy',
           code: scopedBlockKey,
+          path: `${basePath}.codeTraceConfig`,
+          blockIndex,
           message: `CodeTrace block ${scopedBlockKey} missing steps or bilingual summary`,
         });
-      } else if (cfg.steps.some((s) => !s.code?.trim() || !hasBothLanguages(s.explanation))) {
-        issues.push({
-          severity: 'error',
-          category: 'missing_translation',
-          code: scopedBlockKey,
-          message: `CodeTrace block ${scopedBlockKey} has step missing code or bilingual explanation`,
+      } else {
+        cfg.steps.forEach((s, stepIdx) => {
+          if (!s.code?.trim() || !hasBothLanguages(s.explanation)) {
+            issues.push({
+              severity: 'error',
+              category: 'missing_translation',
+              code: scopedBlockKey,
+              path: `${basePath}.codeTraceConfig.steps[${stepIdx}]`,
+              blockIndex,
+              message: `CodeTrace block ${scopedBlockKey} step ${stepIdx + 1} missing code or bilingual explanation`,
+            });
+          }
         });
       }
     }
@@ -186,6 +243,8 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'unsupported_block',
           code: scopedBlockKey,
+          path: `${basePath}.interactiveVizConfig`,
+          blockIndex,
           message: `InteractiveViz block ${scopedBlockKey} invalid vizId or missing bilingual goal`,
         });
       }
@@ -197,14 +256,22 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'missing_pedagogy',
           code: scopedBlockKey,
+          path: `${basePath}.flashcards`,
+          blockIndex,
           message: `Flashcards block ${scopedBlockKey} must define at least 1 card`,
         });
-      } else if (blk.flashcards.some((c) => !hasBothLanguages(c.front) || !hasBothLanguages(c.back))) {
-        issues.push({
-          severity: 'error',
-          category: 'missing_translation',
-          code: scopedBlockKey,
-          message: `Flashcards block ${scopedBlockKey} has card missing bilingual front/back`,
+      } else {
+        blk.flashcards.forEach((c, cardIdx) => {
+          if (!hasBothLanguages(c.front) || !hasBothLanguages(c.back)) {
+            issues.push({
+              severity: 'error',
+              category: 'missing_translation',
+              code: scopedBlockKey,
+              path: `${basePath}.flashcards[${cardIdx}]`,
+              blockIndex,
+              message: `Flashcards block ${scopedBlockKey} card ${cardIdx + 1} missing bilingual front/back`,
+            });
+          }
         });
       }
     }
@@ -216,6 +283,8 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'missing_pedagogy',
           code: scopedBlockKey,
+          path: `${basePath}.instructorNoteConfig`,
+          blockIndex,
           message: `InstructorNote block ${scopedBlockKey} missing pedagogyGoal, pacingTip, or commonStumble`,
         });
       }
@@ -228,6 +297,8 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'invalid_reference',
           code: scopedBlockKey,
+          path: `${basePath}.projectLinkConfig.projectSlug`,
+          blockIndex,
           message: `Project link ${scopedBlockKey} references missing project ${blk.projectLinkConfig.projectSlug}`,
         });
       } else if (!proj.milestones.some((m) => m.id === blk.projectLinkConfig!.milestoneId)) {
@@ -235,6 +306,8 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'invalid_reference',
           code: scopedBlockKey,
+          path: `${basePath}.projectLinkConfig.milestoneId`,
+          blockIndex,
           message: `Project link ${scopedBlockKey} references missing milestone ${blk.projectLinkConfig.milestoneId}`,
         });
       }
@@ -248,6 +321,8 @@ function validateLessonBlocks(
           severity: 'error',
           category: 'invalid_reference',
           code: scopedBlockKey,
+          path: `${basePath}.projectCheckpointConfig`,
+          blockIndex,
           message: `Project checkpoint ${scopedBlockKey} references missing project/milestone or lacks bilingual summary`,
         });
       }
@@ -615,26 +690,68 @@ export function validateContentBundle(bundle: ContentBundle): ContentValidationI
  * Validates an authored draft lesson JSON object in isolation for Author Preview Studio.
  */
 export function validateSingleLessonDraft(
-  lesson: Lesson,
-  existingContext: Pick<ContentBundle, 'courses' | 'questionsById' | 'exercisesById' | 'projects'>
+  rawLesson: unknown,
+  existingContext: Pick<ContentBundle, 'courses' | 'questionsById' | 'exercisesById' | 'projects'> & {
+    validLabSlugs?: string[];
+  }
 ): ContentValidationIssue[] {
   const issues: ContentValidationIssue[] = [];
-  if (!lesson || typeof lesson !== 'object' || !lesson.slug || !Array.isArray(lesson.blocks)) {
+  const candidate = rawLesson as Partial<Lesson> | null | undefined;
+  if (
+    !candidate ||
+    typeof candidate !== 'object' ||
+    Array.isArray(candidate) ||
+    typeof candidate.slug !== 'string' ||
+    !candidate.slug.trim() ||
+    !Array.isArray(candidate.blocks)
+  ) {
     return [
       {
         severity: 'error',
         category: 'schema_version',
         code: 'draft',
-        message: 'Draft must be a valid Lesson JSON object with slug and blocks[]',
+        path: 'root',
+        message: 'Draft must be a valid Lesson JSON object (not an array) with non-empty slug and blocks[]',
       },
     ];
+  }
+  const lesson = candidate as Lesson;
+  if (lesson.blocks.length === 0) {
+    issues.push({
+      severity: 'error',
+      category: 'missing_pedagogy',
+      code: lesson.slug,
+      path: 'blocks',
+      message: 'Lesson draft must include at least 1 block in blocks[]',
+    });
   }
   if ((lesson.schemaVersion ?? 1) < 2) {
     issues.push({
       severity: 'warning',
       category: 'schema_version',
       code: lesson.slug,
+      path: 'schemaVersion',
       message: 'schemaVersion < 2 (recommended: schemaVersion: 2)',
+    });
+  }
+  const courseCodes = new Set(existingContext.courses.map((c) => c.code));
+  const courseSlugs = new Set(existingContext.courses.map((c) => c.slug));
+  if (!lesson.courseCode || !courseCodes.has(lesson.courseCode)) {
+    issues.push({
+      severity: 'error',
+      category: 'invalid_reference',
+      code: lesson.slug,
+      path: 'courseCode',
+      message: `Unknown or missing courseCode "${String(lesson.courseCode ?? '')}"`,
+    });
+  }
+  if (!lesson.courseSlug || !courseSlugs.has(lesson.courseSlug)) {
+    issues.push({
+      severity: 'error',
+      category: 'invalid_reference',
+      code: lesson.slug,
+      path: 'courseSlug',
+      message: `Unknown or missing courseSlug "${String(lesson.courseSlug ?? '')}"`,
     });
   }
   if (!hasBothLanguages(lesson.title) || !hasBothLanguages(lesson.subtitle)) {
@@ -642,6 +759,7 @@ export function validateSingleLessonDraft(
       severity: 'error',
       category: 'missing_translation',
       code: lesson.slug,
+      path: 'title / subtitle',
       message: 'Missing bilingual title or subtitle',
     });
   }
@@ -650,7 +768,41 @@ export function validateSingleLessonDraft(
       severity: 'error',
       category: 'missing_source',
       code: lesson.slug,
+      path: 'sourceRef',
       message: 'Missing bilingual sourceRef',
+    });
+  }
+  if (lesson.references !== undefined) {
+    if (!Array.isArray(lesson.references)) {
+      issues.push({
+        severity: 'error',
+        category: 'missing_source',
+        code: lesson.slug,
+        path: 'references',
+        message: 'references must be an array of { title: { ar, en }, url }',
+      });
+    } else {
+      lesson.references.forEach((ref, refIdx) => {
+        if (!ref || !hasBothLanguages(ref.title) || !isValidHttpsUrl(ref.url)) {
+          issues.push({
+            severity: 'error',
+            category: 'missing_source',
+            code: lesson.slug,
+            path: `references[${refIdx}]`,
+            message: `Reference at index ${refIdx} must include bilingual title and a valid https:// URL`,
+          });
+        }
+      });
+    }
+  }
+  const validLabs = new Set(existingContext.validLabSlugs ?? DEFAULT_LAB_SLUGS);
+  if (lesson.nextLabSlug && !validLabs.has(lesson.nextLabSlug)) {
+    issues.push({
+      severity: 'error',
+      category: 'invalid_reference',
+      code: lesson.slug,
+      path: 'nextLabSlug',
+      message: `Invalid nextLabSlug "${lesson.nextLabSlug}"`,
     });
   }
   validateLessonBlocks(lesson, existingContext, new Set(), issues);

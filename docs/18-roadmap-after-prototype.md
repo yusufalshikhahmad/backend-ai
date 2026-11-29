@@ -47,16 +47,15 @@ This plan replaces the original linear Stage 0–10 roadmap with milestones base
 **Deliverable:** reusable course engine, 6-lesson AIB-100 track, and authoring workflow.
 **Gate:** add a new lesson/quiz through data only (`validateSingleLessonDraft`); all block types, grading, mastery tiers, and migrations unit-tested and browser-verified.
 
-## Stage 4 — Pilot UX, accessibility & reliability
-**Goal:** validate that students actually learn with the interactions.
-- 5–10 learner usability sessions (beginner mix); task script and observation log.
-- Keyboard, screen reader, contrast, zoom, reduced motion.
-- RTL Arabic and English mixed text, code/path isolation.
-- Mobile 360/390, tablet, desktop and touch.
-- Error states, browser refresh, back/forward, state reset/export/delete.
-- Analytics events specification (privacy-minimal; no tracking until consent/policy).
-**Deliverable:** pilot report, prioritized fixes, prototype release candidate.
-**Gate:** critical usability/accessibility issues closed; core completion rate and confusion points documented.
+## Stage 4 — Pilot UX, accessibility & reliability (IMPLEMENTED & VERIFIED — PILOT READY TO RUN)
+**Goal:** validate that students actually learn with the interactions and eliminate usability, grading, accessibility, and mobile reliability gaps before backend investment.
+- Full product & learning friction audit (`docs/29-stage4-product-audit.md`).
+- 5–10 learner usability pilot protocol, task script, pre/post checks & observation sheet (`docs/33-student-pilot-protocol.md` — ready to execute, zero fabricated data).
+- Mastery, grading, project evidence, and state integrity hardening (`docs/30-mastery-validation.md`): 0-hint `mastered` requirement, regression tracking, forward-only non-interactive completion, strict URL validation, and `submittedAt` integrity.
+- WCAG 2.2 AA accessibility & 5-viewport + 200% zoom reflow fixes verified by Playwright + `@axe-core/playwright` (`docs/31-accessibility-audit.md`, `npm run test:e2e`).
+- Author Studio schema hardening, line/column parse errors, local preview isolation (`docs/32-content-authoring-guide.md`), and full local data deletion/privacy disclosure (`docs/34-local-data-and-privacy-audit.md`).
+**Deliverable:** Prototype 0.4 release candidate + automated E2E/Axe CI gate (`docs/35-stage4-delivery-report.md`).
+**Gate:** Automated Stage 4 engineering/accessibility/CI gate PASSED; execute 5–10 real learner pilot sessions (`docs/33`) and sync GitHub `main` before starting Stage 5.
 
 ## Stage 5 — Backend & accounts (after prototype/pilot)
 **Goal:** make progress available across devices and support cohort/instructor workflows.

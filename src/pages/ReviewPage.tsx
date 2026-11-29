@@ -65,7 +65,7 @@ export const ReviewPage: React.FC = () => {
             role="tab"
             aria-selected={mode === 'queue'}
             onClick={() => setMode('queue')}
-            className="min-h-[40px] rounded-lg px-4 text-xs font-semibold sm:text-sm"
+            className="min-h-[44px] rounded-lg px-4 text-xs font-semibold sm:text-sm"
             style={{
               backgroundColor: mode === 'queue' ? 'var(--color-surface-3)' : 'transparent',
               color: mode === 'queue' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
@@ -78,7 +78,7 @@ export const ReviewPage: React.FC = () => {
             role="tab"
             aria-selected={mode === 'bank'}
             onClick={() => setMode('bank')}
-            className="min-h-[40px] rounded-lg px-4 text-xs font-semibold sm:text-sm"
+            className="min-h-[44px] rounded-lg px-4 text-xs font-semibold sm:text-sm"
             style={{
               backgroundColor: mode === 'bank' ? 'var(--color-surface-3)' : 'transparent',
               color: mode === 'bank' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
@@ -107,7 +107,7 @@ export const ReviewPage: React.FC = () => {
             type="button"
             aria-expanded={showSettings}
             onClick={() => setShowSettings((s) => !s)}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold"
             style={{
               backgroundColor: 'var(--color-surface-2)',
               borderColor: 'var(--color-border)',
@@ -196,7 +196,7 @@ export const ReviewPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => updateReviewConfig(DEFAULT_REVIEW_CONFIG)}
-                className="min-h-[34px] rounded-lg border px-2.5 text-xs font-medium"
+                className="min-h-[44px] rounded-lg border px-2.5 text-xs font-medium"
                 style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}
               >
                 {lang === 'ar' ? 'استعادة الافتراضي' : 'Reset defaults'}
@@ -259,6 +259,9 @@ export const ReviewPage: React.FC = () => {
           </section>
         ) : (
           <section className="space-y-4">
+            <h2 className="sr-only">
+              {lang === 'ar' ? 'الأسئلة المستحقة للمراجعة' : 'Due Review Checkpoints'}
+            </h2>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-2">
                 {dueIds.map((qid) => {
@@ -270,7 +273,7 @@ export const ReviewPage: React.FC = () => {
                       key={qid}
                       type="button"
                       onClick={() => setActiveQueueId(qid)}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold"
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold"
                       style={{
                         backgroundColor: active ? 'var(--color-surface-3)' : 'var(--color-surface-1)',
                         borderColor: active ? 'var(--color-cyan)' : 'var(--color-border)',
@@ -293,7 +296,7 @@ export const ReviewPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={clearDemoReviewItems}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-medium"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-medium"
                   style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -310,6 +313,9 @@ export const ReviewPage: React.FC = () => {
       ) : (
         /* Sample Question Bank (Separate from Due Queue) */
         <section className="space-y-4">
+          <h2 className="sr-only">
+            {lang === 'ar' ? 'بنك الأسئلة التدريبي' : 'Sample Checkpoint Practice Bank'}
+          </h2>
           <div className="flex flex-wrap gap-2">
             {allQuestionIds.map((qid, idx) => {
               const q = QUIZ_QUESTIONS[qid];
@@ -320,7 +326,7 @@ export const ReviewPage: React.FC = () => {
                   key={qid}
                   type="button"
                   onClick={() => setActiveBankId(qid)}
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold"
                   style={{
                     backgroundColor: active ? 'var(--color-surface-3)' : 'var(--color-surface-1)',
                     borderColor: active ? 'var(--color-cyan)' : 'var(--color-border)',
@@ -355,10 +361,10 @@ export const ReviewPage: React.FC = () => {
           className="rounded-2xl border p-4 sm:p-5"
           style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
         >
-          <div className="mb-3 flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
-            <History className="h-4 w-4" style={{ color: 'var(--color-cyan)' }} />
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
+            <History className="h-4 w-4" style={{ color: 'var(--color-accent-text)' }} />
             <span>{lang === 'ar' ? 'سجل المحاولات الأخيرة' : 'Recent Attempt History'}</span>
-          </div>
+          </h2>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-start text-xs">
               <thead>

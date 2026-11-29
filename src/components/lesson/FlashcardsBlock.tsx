@@ -84,7 +84,7 @@ export const FlashcardsBlock: React.FC<FlashcardsBlockProps> = ({
         <p className="text-base font-bold sm:text-lg" style={{ color: 'var(--color-text-primary)' }}>
           {flipped ? current.back[lang] : current.front[lang]}
         </p>
-        <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--color-cyan)' }}>
+        <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--color-accent-text)' }}>
           <Repeat className="h-3.5 w-3.5" />
           <span>
             {flipped
@@ -102,7 +102,7 @@ export const FlashcardsBlock: React.FC<FlashcardsBlockProps> = ({
         <button
           type="button"
           onClick={() => goTo(index - 1)}
-          className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border px-3.5 text-xs font-semibold"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3.5 text-xs font-semibold"
           style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
         >
           <PrevIcon className="h-4 w-4" />
@@ -111,7 +111,7 @@ export const FlashcardsBlock: React.FC<FlashcardsBlockProps> = ({
         <button
           type="button"
           onClick={() => goTo(index + 1)}
-          className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border px-3.5 text-xs font-semibold"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-3.5 text-xs font-semibold"
           style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
         >
           <span>{lang === 'ar' ? 'التالية' : 'Next'}</span>

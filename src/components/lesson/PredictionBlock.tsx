@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Lightbulb } from 'lucide-react';
 import { Language, LessonBlock } from '../../types/academy';
 
@@ -11,6 +11,7 @@ interface PredictionBlockProps {
 export const PredictionBlock: React.FC<PredictionBlockProps> = ({ config, lang, onCorrect }) => {
   const [choice, setChoice] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const radioRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   return (
     <div className="mt-5 space-y-4">
@@ -24,12 +25,37 @@ export const PredictionBlock: React.FC<PredictionBlockProps> = ({ config, lang, 
         {config.snippet}
       </pre>
 
-      <div className="space-y-2" role="radiogroup" aria-label={config.prompt[lang]}>
+      <div
+        className="space-y-2"
+        role="radiogroup"
+        aria-label={config.prompt[lang]}
+        onKeyDown={(e) => {
+          const opts = config.options;
+          const activeIdx = radioRefs.current.findIndex((el) => el === document.activeElement);
+          const baseIdx = activeIdx >= 0 ? activeIdx : choice;
+          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            const next = baseIdx === null ? 0 : (baseIdx + 1) % opts.length;
+            setChoice(next);
+            setSubmitted(false);
+            radioRefs.current[next]?.focus();
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const prev = baseIdx === null ? opts.length - 1 : (baseIdx - 1 + opts.length) % opts.length;
+            setChoice(prev);
+            setSubmitted(false);
+            radioRefs.current[prev]?.focus();
+          }
+        }}
+      >
         {config.options.map((opt, idx) => {
           const selected = choice === idx;
           return (
             <button
               key={idx}
+              ref={(el) => {
+                radioRefs.current[idx] = el;
+              }}
               type="button"
               role="radio"
               aria-checked={selected}

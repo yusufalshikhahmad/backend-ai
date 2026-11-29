@@ -2,17 +2,17 @@
 
 منصة تعليمية عربية/إنجليزية تحول منهج AI Backend Engineering — Python on Linux إلى رحلة تفاعلية ومبنية على المشاريع، بدل تجربة PDF وفيديوهات فقط.
 
-**الحالة:** Prototype 0.3 / Stage 3 (Learning Engine MVP & Enhanced 6-Lesson AIB-100 Track)  
-المنصة تطبّق محرك تعلم مبني على المخططات (`Schema v2`) ومقرر **AIB-100** موسعاً (٦ دروس تفاعلية، ٦ محاكيات مفاهيم تفاعلية، ٤ تمارين طرفية آمنة، ١٧ سؤال تحقق مع تلميحات من ٣ مستويات ومطابقة، ومشروع بـ ٤ محطات أدلة)، مع لوحة **استوديو التأليف والمعاينة (`/author`)**، وخريطة المنهج الكاملة (١٦ مقرراً) ومعاينة `AIB-302` / `AIB-303`.
+**الحالة:** Prototype 0.4 / Stage 4 (Pilot-Ready UX, Mastery Integrity, WCAG 2.2 AA & Automated E2E Gate)  
+المنصة تطبّق محرك تعلم مبني على المخططات (`Schema v2`) ومقرر **AIB-100** موسعاً (٦ دروس تفاعلية، ٦ محاكيات مفاهيم تفاعلية، ٤ تمارين طرفية آمنة، ١٧ سؤال تحقق مع تلميحات من ٣ مستويات ومطابقة، ومشروع بـ ٤ محطات أدلة)، مع لوحة **استوديو التأليف والمعاينة (`/author`)** المعزولة محلياً، وتدقيق كامل للموثوقية وإمكانية الوصول (`WCAG 2.2 AA`) واختبارات Playwright الشاملة، بانتظار تنفيذ جلسات التجربة الميدانية (`docs/33-student-pilot-protocol.md`) قبل الانتقال للمرحلة الخامسة.
 
-## Current Verified Inventory (Stage 3)
+## Current Verified Inventory (Stage 4)
 - **Catalog:** 16 courses across 4 semesters (`src/data/curriculum.ts`)
 - **Published Lessons:** 7 schema v2 interactive lessons (`6` sequential `AIB-100` approved lessons covering Linux, `.env`, permissions/logs, Python/`uv`, CPU/GPU/CUDA/PyTorch, and Docker/Ollama/pgvector/Redis debugging + `1` draft `AIB-302` lesson)
 - **Question Bank:** 18 bilingual questions (`17` for `AIB-100` across `single_choice`, `multiple_select`, `ordering`, `matching`, and `self_rubric` + `1` `AIB-302` `self_rubric`), all with 3-tier hints on approved items and primary documentation `https://` references
-- **Learning Engine:** Data-driven `LessonBlockRenderer` supporting 18 block types (`code_trace`, `interactive_viz`, `flashcards`, `matching`, `instructor_note`, collapsible `enrichment`, etc.), 5-tier mastery model (`masteryEngine.ts`), configurable spaced-review scheduler (`reviewEngine.ts`), and `/author` live JSON draft previewer
+- **Learning & Integrity Engine:** Data-driven `LessonBlockRenderer`, 5-tier mastery model (`masteryEngine.ts`) distinguishing independent vs. hint-assisted recall and detecting regressions, strict project evidence URL/deliverable gating (`projectEvidence.ts`), configurable spaced-review scheduler (`reviewEngine.ts`), and isolated `/author` JSON draft previewer
 - **Interactive Labs:** Safe Linux terminal sandbox (`4` sequential `AIB-100` exercises with virtual permissions, `export`/`env`, pipes, and `ps`), 6 in-lesson interactive sandboxes, Toy RAG Playground, and Agent Tool Loop visualizer
-- **Projects:** 2 workspaces (`AIB-100` 4-milestone service scaffold with evidence verification + `AIB-302` draft)
-- **Known Limitations:** Persistence uses browser `localStorage` (`schemaVersion: 3`) only; no backend, user authentication, AI tutor, or arbitrary OS/Python execution yet.
+- **Accessibility, Privacy & Automated QA:** 40 unit tests (`node:test`), `@axe-core/playwright` WCAG 2.2 AA scans across 10 routes in AR RTL Dark & EN LTR Light, 5-viewport + 200% zoom reflow checks, 2-step full local data deletion (`ProfilePage`), and E2E journey tests (`npm run test:e2e`)
+- **Known Limitations:** Persistence uses browser `localStorage` (`schemaVersion: 3`) only; no backend, user authentication, AI tutor, or arbitrary OS/Python execution yet; live student pilot sessions (`docs/33`) are ready to execute.
 
 ## Development & Verification Commands
 ```bash
@@ -21,6 +21,7 @@ npm run lint
 npm test
 npm run content:validate
 npm run build
+npm run test:e2e
 ```
 
 ## Start building with Gemini
@@ -80,6 +81,21 @@ npm run build
 - [Improved Curriculum Proposal](docs/26-improved-curriculum-proposal.md)
 - [Learning Assessment Design](docs/27-learning-assessment-design.md)
 - [Stage 3 Delivery Report](docs/28-stage-3-delivery-report.md)
+- [Stage 4 Full Product Audit](docs/29-stage4-product-audit.md)
+- [Stage 4 Mastery & Assessment Validation](docs/30-mastery-validation.md)
+- [Stage 4 Accessibility & Responsive Audit](docs/31-accessibility-audit.md)
+- [Content Authoring Guide (Schema v2)](docs/32-content-authoring-guide.md)
+- [Student Pilot Protocol & Observation Guide](docs/33-student-pilot-protocol.md)
+- [Local Data, Privacy & Storage Audit](docs/34-local-data-and-privacy-audit.md)
+- [Stage 4 Delivery Report](docs/35-stage4-delivery-report.md)
+
+## Next-Generation Plan — M1 (`docs/M1/`)
+- [M1 Master Plan Overview](docs/M1/00-M1-MASTER-PLAN.md)
+- [M1.1 — First-Visit OS Onboarding (Linux vs. Windows/WSL2) & Adaptive Content](docs/M1/01-M1-OS-ONBOARDING-AND-ADAPTIVE-CONTENT.md)
+- [M1.2 — Precision Engineering Studio UI/UX & Design System Revolution](docs/M1/02-M1-UI-UX-DESIGN-SYSTEM-REVOLUTION.md)
+- [M1.3 — Dual-Shell Engine, Pyodide Python Lab, Deep Simulators & FSRS](docs/M1/03-M1-LEARNING-ENGINE-AND-SIMULATORS.md)
+- [M1.4 — Hybrid Backend, Cloud Sync, Grounded Socratic AI Tutor & Security](docs/M1/04-M1-PLATFORM-ARCHITECTURE-BACKEND-AND-AI-TUTOR.md)
+- [M1.5 — Execution Roadmap, Sprints, Risk Register & Starter Prompts](docs/M1/05-M1-EXECUTION-ROADMAP-SPRINTS-AND-PROMPTS.md)
 
 ## MVP
 Course map, schema-based lesson blocks, checkpoints, hints, quizzes, local progress, spaced review, dashboard, responsive RTL/LTR, complete AIB-100 content track and safe simulated terminal.

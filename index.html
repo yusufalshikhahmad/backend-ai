@@ -3,6 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        try {
+          var l = localStorage.getItem('ai_eng_lang');
+          var t = localStorage.getItem('ai_eng_theme');
+          var m = localStorage.getItem('ai_eng_reduced_motion');
+          var h = document.documentElement;
+          h.lang = l === 'en' ? 'en' : 'ar';
+          h.dir = l === 'en' ? 'ltr' : 'rtl';
+          h.classList.remove('dark', 'light');
+          h.classList.add(t === 'light' ? 'light' : 'dark');
+          if (m === 'true') h.classList.add('reduced-motion');
+        } catch (e) {}
+      })();
+    </script>
     <title>AI Engineering Academy — منصة تعليم هندسة الذكاء الاصطناعي</title>
     <meta
       name="description"

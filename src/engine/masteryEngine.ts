@@ -28,6 +28,9 @@ export interface LessonMasterySummary {
   activeBlocksDone: number;
   objectiveQuestionsTotal: number;
   objectiveQuestionsPassed: number;
+  independentQuestionsPassed: number;
+  hintAssistedQuestionsPassed: number;
+  regressedQuestionIds: string[];
   linkedExercisesTotal: number;
   linkedExercisesPassed: number;
   pct: number;
@@ -73,21 +76,43 @@ export function getLessonMasterySummary(
       (q.lessonId === lesson.slug || quizIdsFromBlocks.includes(q.id)) &&
       q.type !== 'short_answer'
   );
-  const objectiveQuestionsPassed = lessonObjectiveQuestions.filter((q) => {
+
+  let objectiveQuestionsPassed = 0;
+  let independentQuestionsPassed = 0;
+  let hintAssistedQuestionsPassed = 0;
+  const regressedQuestionIds: string[] = [];
+
+  for (const q of lessonObjectiveQuestions) {
     const a = learner.attempts[q.id];
-    return a && !a.isDemo && a.correctness === 'correct';
-  }).length;
+    if (a && !a.isDemo && a.correctness === 'correct') {
+      objectiveQuestionsPassed += 1;
+      if (a.hintCount === 0) {
+        independentQuestionsPassed += 1;
+      } else {
+        hintAssistedQuestionsPassed += 1;
+      }
+    } else if (a && !a.isDemo && (a.correctness === 'incorrect' || a.correctness === 'partial')) {
+      const hadPriorPass = learner.attemptHistory.some(
+        (h) => !h.isDemo && h.questionId === q.id && h.correctness === 'correct'
+      );
+      if (hadPriorPass) {
+        regressedQuestionIds.push(q.id);
+      }
+    }
+  }
 
   const allRequiredDone =
     requiredBlocks.length > 0 && requiredBlocksDone === requiredBlocks.length;
-  const allObjectivePassed =
+  // Mastery requires unassisted (0 hints) recall on all objective checkpoints and zero regressed concepts
+  const allObjectiveMastered =
     lessonObjectiveQuestions.length === 0 ||
-    objectiveQuestionsPassed === lessonObjectiveQuestions.length;
+    (independentQuestionsPassed === lessonObjectiveQuestions.length &&
+      regressedQuestionIds.length === 0);
   const allExercisesPassed =
     linkedExerciseIds.length === 0 || linkedExercisesPassed === linkedExerciseIds.length;
 
   let level: LessonMasteryLevel = 'not_started';
-  if (allRequiredDone && allObjectivePassed && allExercisesPassed) {
+  if (allRequiredDone && allObjectiveMastered && allExercisesPassed) {
     level = 'mastered';
   } else if (allRequiredDone) {
     level = 'completed';
@@ -113,6 +138,9 @@ export function getLessonMasterySummary(
     activeBlocksDone: activeDone,
     objectiveQuestionsTotal: lessonObjectiveQuestions.length,
     objectiveQuestionsPassed,
+    independentQuestionsPassed,
+    hintAssistedQuestionsPassed,
+    regressedQuestionIds,
     linkedExercisesTotal: linkedExerciseIds.length,
     linkedExercisesPassed,
     pct:

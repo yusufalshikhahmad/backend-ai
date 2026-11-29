@@ -17,23 +17,32 @@ import {
 export { computeNextAttempt, createAttemptHistoryEntry, DEFAULT_REVIEW_CONFIG };
 
 export const STORAGE_KEY = 'ai_eng_academy_state_v1';
+export const PREFERENCE_STORAGE_KEYS = [
+  'ai_eng_lang',
+  'ai_eng_theme',
+  'ai_eng_reduced_motion',
+] as const;
 export const CURRENT_SCHEMA_VERSION = 3;
 
-export const DEFAULT_LEARNER_STATE: LearnerState = {
-  schemaVersion: CURRENT_SCHEMA_VERSION,
-  completedBlockIds: {},
-  openedLessons: {},
-  lastVisitedLessonSlug: 'aib-100-linux-files-terminal',
-  lastVisitedBlockIndex: {},
-  reflections: {},
-  attempts: {},
-  attemptHistory: [],
-  reviewConfig: { ...DEFAULT_REVIEW_CONFIG },
-  completedLabs: [],
-  completedExercises: [],
-  projects: {},
-  demoReviewLoaded: false,
-};
+export function createDefaultLearnerState(): LearnerState {
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    completedBlockIds: {},
+    openedLessons: {},
+    lastVisitedLessonSlug: 'aib-100-linux-files-terminal',
+    lastVisitedBlockIndex: {},
+    reflections: {},
+    attempts: {},
+    attemptHistory: [],
+    reviewConfig: { ...DEFAULT_REVIEW_CONFIG },
+    completedLabs: [],
+    completedExercises: [],
+    projects: {},
+    demoReviewLoaded: false,
+  };
+}
+
+export const DEFAULT_LEARNER_STATE: LearnerState = createDefaultLearnerState();
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -44,11 +53,11 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
  * Recovers gracefully from corrupted/partial JSON without crashing.
  */
 export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
-  if (!raw) return { ...DEFAULT_LEARNER_STATE, reviewConfig: { ...DEFAULT_REVIEW_CONFIG } };
+  if (!raw) return createDefaultLearnerState();
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!isPlainObject(parsed)) {
-      return { ...DEFAULT_LEARNER_STATE, reviewConfig: { ...DEFAULT_REVIEW_CONFIG } };
+      return createDefaultLearnerState();
     }
 
     const completedBlockIds: Record<string, string[]> = {};
@@ -187,7 +196,7 @@ export function parseAndMigrateLearnerState(raw: string | null): LearnerState {
       demoReviewLoaded: Boolean(parsed.demoReviewLoaded),
     };
   } catch {
-    return { ...DEFAULT_LEARNER_STATE, reviewConfig: { ...DEFAULT_REVIEW_CONFIG } };
+    return createDefaultLearnerState();
   }
 }
 
@@ -200,7 +209,7 @@ export function loadLearnerState(): LearnerState {
     }
     return migrated;
   } catch {
-    return { ...DEFAULT_LEARNER_STATE, reviewConfig: { ...DEFAULT_REVIEW_CONFIG } };
+    return createDefaultLearnerState();
   }
 }
 
@@ -218,6 +227,17 @@ export function saveLearnerState(state: LearnerState): void {
 export function clearLearnerState(): void {
   try {
     window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export function deleteAllLocalStorageData(): void {
+  clearLearnerState();
+  try {
+    for (const key of PREFERENCE_STORAGE_KEYS) {
+      window.localStorage.removeItem(key);
+    }
   } catch {
     // Ignore
   }

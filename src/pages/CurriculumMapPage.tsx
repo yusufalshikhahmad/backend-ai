@@ -59,7 +59,7 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className="ltr-isolate rounded-lg px-2.5 py-1 font-mono text-xs font-bold"
-                style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-cyan)' }}
+                style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-accent-text)' }}
               >
                 {selectedCourse.code}
               </span>
@@ -182,7 +182,7 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
                     <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                       ~{mod.estimatedMinutes} {lang === 'ar' ? 'دقيقة' : 'min'}
                       {modLessonDone && (
-                        <span className="ms-2 font-semibold" style={{ color: 'var(--color-cyan)' }}>
+                        <span className="ms-2 font-semibold" style={{ color: 'var(--color-accent-text)' }}>
                           • {modDoneIds.length} {lang === 'ar' ? 'خطوات منجزة' : 'blocks completed'}
                         </span>
                       )}
@@ -193,7 +193,7 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
                       <button
                         type="button"
                         onClick={() => navigate(`/lesson/${mod.lessonSlug}`)}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-xs font-bold"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-bold"
                         style={{ backgroundColor: 'var(--color-action-primary)', color: 'var(--color-action-primary-fg)' }}
                       >
                         <BookOpen className="h-3.5 w-3.5" />
@@ -204,7 +204,7 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
                       <button
                         type="button"
                         onClick={() => navigate(`/lab/${mod.labSlug}`)}
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-4 text-xs font-semibold"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-xs font-semibold"
                         style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
                       >
                         <Terminal className="h-3.5 w-3.5" />
@@ -245,7 +245,7 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
           <button
             type="button"
             onClick={() => navigate('/author')}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold"
             style={{
               backgroundColor: 'var(--color-surface-1)',
               borderColor: 'var(--color-border)',
@@ -267,7 +267,7 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
               type="button"
               onClick={() => setViewMode('map')}
               aria-pressed={viewMode === 'map'}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
               style={{
                 backgroundColor: viewMode === 'map' ? 'var(--color-surface-3)' : 'transparent',
                 color: viewMode === 'map' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
@@ -280,7 +280,7 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
               type="button"
               onClick={() => setViewMode('list')}
               aria-pressed={viewMode === 'list'}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
               style={{
                 backgroundColor: viewMode === 'list' ? 'var(--color-surface-3)' : 'transparent',
                 color: viewMode === 'list' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',

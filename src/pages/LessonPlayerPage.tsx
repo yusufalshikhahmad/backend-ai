@@ -119,8 +119,8 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
   const masteryMeta = MASTERY_LABELS[mastery.level];
 
   const goToStep = (idx: number) => {
-    // Only non-interactive blocks mark complete on advance; interactive blocks require genuine evidence.
-    if (!INTERACTIVE_BLOCK_TYPES.has(currentBlock.type)) {
+    // Only non-interactive blocks mark complete when advancing forward; backward jumps never inflate progress.
+    if (idx > stepIndex && !INTERACTIVE_BLOCK_TYPES.has(currentBlock.type)) {
       markBlockCompleted(lesson.slug, currentBlock.id);
     }
     setStepIndex(idx);
@@ -258,44 +258,63 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
         {/* Expandable Mastery Breakdown */}
         {showMasteryDetails && (
           <div
-            className="mt-3 grid gap-2 rounded-xl border p-3 text-xs sm:grid-cols-2 lg:grid-cols-4"
+            className="mt-3 space-y-2 rounded-xl border p-3 text-xs"
             style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
           >
-            <div>
-              <span style={{ color: 'var(--color-text-muted)' }}>
-                {lang === 'ar' ? 'الخطوات الأساسية' : 'Required Steps'}
-              </span>
-              <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-text-primary)' }}>
-                {mastery.requiredBlocksDone} / {mastery.requiredBlocksTotal}
-              </p>
-            </div>
-            <div>
-              <span style={{ color: 'var(--color-text-muted)' }}>
-                {lang === 'ar' ? 'الأسئلة الموضوعية' : 'Objective Quizzes'}
-              </span>
-              <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-text-primary)' }}>
-                {mastery.objectiveQuestionsPassed} / {mastery.objectiveQuestionsTotal}
-              </p>
-            </div>
-            <div>
-              <span style={{ color: 'var(--color-text-muted)' }}>
-                {lang === 'ar' ? 'تمارين المختبر' : 'Lab Exercises'}
-              </span>
-              <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-text-primary)' }}>
-                {mastery.linkedExercisesPassed} / {mastery.linkedExercisesTotal}
-              </p>
-            </div>
-            <div>
-              <span style={{ color: 'var(--color-text-muted)' }}>
-                {lang === 'ar' ? 'التعمّق الاختياري' : 'Optional Enrichment'}
-              </span>
-              <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-info)' }}>
-                {mastery.enrichmentBlocksDone} / {mastery.enrichmentBlocksTotal}{' '}
-                <span className="font-sans font-normal" style={{ color: 'var(--color-text-muted)' }}>
-                  ({lang === 'ar' ? 'اختياري' : 'optional'})
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>
+                  {lang === 'ar' ? 'الخطوات الأساسية' : 'Required Steps'}
                 </span>
-              </p>
+                <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                  {mastery.requiredBlocksDone} / {mastery.requiredBlocksTotal}
+                </p>
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>
+                  {lang === 'ar' ? 'استرجاع مستقل (بدون تلميح)' : 'Independent Recall (0 Hints)'}
+                </span>
+                <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                  {mastery.independentQuestionsPassed} / {mastery.objectiveQuestionsTotal}
+                  {mastery.hintAssistedQuestionsPassed > 0 && (
+                    <span className="ms-1 font-sans text-[11px] font-normal" style={{ color: 'var(--color-warning)' }}>
+                      ({lang === 'ar' ? `+${mastery.hintAssistedQuestionsPassed} بتلميح` : `+${mastery.hintAssistedQuestionsPassed} hint-assisted`})
+                    </span>
+                  )}
+                </p>
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>
+                  {lang === 'ar' ? 'تمارين المختبر' : 'Lab Exercises'}
+                </span>
+                <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                  {mastery.linkedExercisesPassed} / {mastery.linkedExercisesTotal}
+                </p>
+              </div>
+              <div>
+                <span style={{ color: 'var(--color-text-muted)' }}>
+                  {lang === 'ar' ? 'التعمّق الاختياري' : 'Optional Enrichment'}
+                </span>
+                <p className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-info)' }}>
+                  {mastery.enrichmentBlocksDone} / {mastery.enrichmentBlocksTotal}{' '}
+                  <span className="font-sans font-normal" style={{ color: 'var(--color-text-muted)' }}>
+                    ({lang === 'ar' ? 'اختياري' : 'optional'})
+                  </span>
+                </p>
+              </div>
             </div>
+            {mastery.regressedQuestionIds.length > 0 && (
+              <p className="text-[11px] font-semibold" style={{ color: 'var(--color-warning)' }}>
+                {lang === 'ar'
+                  ? `تنبيه: تراجعت الإجابة الأخيرة في ${mastery.regressedQuestionIds.length} سؤال بعد محاولة صحيحة سابقة — أعد الحل بدون تلميح لاستعادة الإتقان.`
+                  : `Regression detected on ${mastery.regressedQuestionIds.length} checkpoint(s) — re-pass independently without hints to restore Mastery.`}
+              </p>
+            )}
+            <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+              {lang === 'ar'
+                ? 'يتطلب مستوى "متقن بالكامل" إتمام الخطوات والتمارين وحل جميع الأسئلة الموضوعية بنسبة 100% دون تلميحات ودون تراجع في آخر محاولة.'
+                : 'Mastered requires all required blocks, linked lab exercises, and 100% independent (0-hint) recall without regression.'}
+            </p>
           </div>
         )}
 

@@ -82,9 +82,14 @@ const AppRouter: React.FC = () => {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <a href="#main-content" className="skip-link">
+        {lang === 'ar' ? 'تخطي إلى المحتوى الرئيسي' : 'Skip to main content'}
+      </a>
       <Navbar />
       <ErrorBoundary>
-        <div className="flex-1">{renderPage()}</div>
+        <div id="main-content" tabIndex={-1} className="flex-1 outline-none">
+          {renderPage()}
+        </div>
       </ErrorBoundary>
       <footer
         className="border-t px-4 py-5 text-center text-xs"

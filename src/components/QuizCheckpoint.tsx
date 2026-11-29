@@ -43,6 +43,7 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
   const [attemptCount, setAttemptCount] = useState(0);
   const [dirtySinceSubmit, setDirtySinceSubmit] = useState(true);
   const feedbackRef = useRef<HTMLDivElement>(null);
+  const radioRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   // Deterministically rotate right-hand matching options so answers do not sit side-by-side in order
   const rightChoices = useMemo(() => {
@@ -233,12 +234,39 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
 
       {/* Single Choice */}
       {question.type === 'single_choice' && question.options && (
-        <div className="space-y-2.5" role="radiogroup" aria-label={question.prompt[lang]}>
+        <div
+          className="space-y-2.5"
+          role="radiogroup"
+          aria-label={question.prompt[lang]}
+          onKeyDown={(e) => {
+            const opts = question.options!;
+            const activeIdx = radioRefs.current.findIndex((el) => el === document.activeElement);
+            const baseIdx = activeIdx >= 0 ? activeIdx : selectedSingle;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+              e.preventDefault();
+              const next = baseIdx === null ? 0 : (baseIdx + 1) % opts.length;
+              setSelectedSingle(next);
+              setDirtySinceSubmit(true);
+              if (submittedState !== 'idle') setSubmittedState('idle');
+              radioRefs.current[next]?.focus();
+            } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+              e.preventDefault();
+              const prev = baseIdx === null ? opts.length - 1 : (baseIdx - 1 + opts.length) % opts.length;
+              setSelectedSingle(prev);
+              setDirtySinceSubmit(true);
+              if (submittedState !== 'idle') setSubmittedState('idle');
+              radioRefs.current[prev]?.focus();
+            }
+          }}
+        >
           {question.options.map((opt, idx) => {
             const selected = selectedSingle === idx;
             return (
               <button
                 key={idx}
+                ref={(el) => {
+                  radioRefs.current[idx] = el;
+                }}
                 type="button"
                 role="radio"
                 aria-checked={selected}
@@ -259,7 +287,7 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
                   style={{
                     borderColor: selected ? 'var(--color-cyan)' : 'var(--color-border-strong)',
                     backgroundColor: selected ? 'var(--color-cyan)' : 'transparent',
-                    color: selected ? '#07111D' : 'transparent',
+                    color: selected ? 'var(--color-action-primary-fg)' : 'transparent',
                   }}
                 >
                   •
@@ -327,13 +355,13 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
                   {question.options![optIdx][lang]}
                 </span>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   disabled={pos === 0}
                   onClick={() => moveOrder(pos, -1)}
                   aria-label={lang === 'ar' ? `تحريك الخطوة ${pos + 1} للأعلى` : `Move step ${pos + 1} up`}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border disabled:opacity-40"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border disabled:opacity-40"
                   style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface-1)' }}
                 >
                   <ArrowUp className="h-4 w-4" />
@@ -343,7 +371,7 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
                   disabled={pos === orderIndices.length - 1}
                   onClick={() => moveOrder(pos, 1)}
                   aria-label={lang === 'ar' ? `تحريك الخطوة ${pos + 1} للأسفل` : `Move step ${pos + 1} down`}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border disabled:opacity-40"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border disabled:opacity-40"
                   style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-surface-1)' }}
                 >
                   <ArrowDown className="h-4 w-4" />
@@ -581,7 +609,7 @@ export const QuizCheckpoint: React.FC<QuizCheckpointProps> = ({ question, lang, 
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-medium"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-medium"
             style={{
               backgroundColor: 'var(--color-surface-2)',
               borderColor: 'var(--color-border)',

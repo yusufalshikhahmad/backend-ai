@@ -12,6 +12,7 @@
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/engine/*.test.ts src/state/*.test.ts",
+    "test:e2e": "playwright test",
     "content:validate": "tsx scripts/validate-content.ts"
   },
   "dependencies": {
@@ -20,6 +21,8 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.0.9",
     "@types/node": "^26.6.11",
     "@types/react": "^19.0.10",

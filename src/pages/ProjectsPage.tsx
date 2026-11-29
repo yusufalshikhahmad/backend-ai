@@ -66,6 +66,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
           ...prev,
           completedDeliverables: nextDeliverables,
           completedMilestones,
+          submittedAt: undefined,
         };
       });
     };
@@ -78,7 +79,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
       updateProjectProgress(project.slug, (prev) => ({
         ...prev,
         completedMilestones,
-        submittedAt: Date.now(),
+        submittedAt: readiness.isEvidenceReady ? Date.now() : undefined,
       }));
       setSavedMode(readiness.isEvidenceReady ? 'evidence_ready' : 'draft');
     };
@@ -102,7 +103,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className="ltr-isolate rounded-lg px-2.5 py-1 font-mono text-xs font-bold"
-                style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-cyan)' }}
+                style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-accent-text)' }}
               >
                 {project.courseCode}
               </span>
@@ -296,7 +297,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                         <button
                           type="button"
                           onClick={() => navigate(`/lesson/${ms.linkedLessonSlug}`)}
-                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 font-semibold"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 font-semibold"
                           style={{
                             backgroundColor: 'var(--color-surface-1)',
                             borderColor: msStatus?.lessonCompleted ? 'var(--color-success)' : 'var(--color-border)',
@@ -319,7 +320,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                         <button
                           type="button"
                           onClick={() => navigate(`/lab/linux-aib100?ex=${primaryExerciseId}`)}
-                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 font-semibold"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 font-semibold"
                           style={{
                             backgroundColor: 'var(--color-surface-1)',
                             borderColor:
@@ -416,7 +417,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
             </h2>
             <div>
               <label htmlFor="project-artifact-url" className="mb-1 block text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {lang === 'ar' ? 'رابط المستودع أو المستند (يجب أن يبدأ بـ https://)' : 'Repository or artifact URL (must start with https:// or http://)'}
+                {lang === 'ar' ? 'رابط المستودع أو المستند (يجب أن يبدأ بـ https:// أو http://)' : 'Repository or artifact URL (must start with https:// or http://)'}
               </label>
               <input
                 id="project-artifact-url"
@@ -424,7 +425,11 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                 value={progress.artifactUrl}
                 onChange={(e) => {
                   setSavedMode('none');
-                  updateProjectProgress(project.slug, (prev) => ({ ...prev, artifactUrl: e.target.value }));
+                  updateProjectProgress(project.slug, (prev) => ({
+                    ...prev,
+                    artifactUrl: e.target.value,
+                    submittedAt: undefined,
+                  }));
                 }}
                 placeholder="https://github.com/username/aib-100-service"
                 className="ltr-isolate w-full rounded-xl border px-3.5 py-2.5 font-mono text-xs sm:text-sm"
@@ -441,7 +446,11 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                 value={progress.reflectionNote}
                 onChange={(e) => {
                   setSavedMode('none');
-                  updateProjectProgress(project.slug, (prev) => ({ ...prev, reflectionNote: e.target.value }));
+                  updateProjectProgress(project.slug, (prev) => ({
+                    ...prev,
+                    reflectionNote: e.target.value,
+                    submittedAt: undefined,
+                  }));
                 }}
                 placeholder={lang === 'ar' ? 'ملاحظات التنفيذ، أسباب فشل الخدمة التي أصلحتها، أو ما تعلمته...' : 'Implementation notes, startup faults resolved, or lessons learned...'}
                 className="w-full rounded-xl border p-3.5 text-sm"
@@ -466,14 +475,14 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                 </span>
               </button>
               {savedMode === 'evidence_ready' && (
-                <span className="text-xs font-semibold" style={{ color: 'var(--color-success)' }}>
+                <span role="status" className="text-xs font-semibold" style={{ color: 'var(--color-success)' }}>
                   {lang === 'ar'
                     ? 'تم حفظ أدلة المشروع المكتملة محلياً (جاهز لمراجعة المدرس).'
                     : 'Complete project evidence saved locally (ready for instructor review).'}
                 </span>
               )}
               {savedMode === 'draft' && (
-                <span className="text-xs font-semibold" style={{ color: 'var(--color-warning)' }}>
+                <span role="status" className="text-xs font-semibold" style={{ color: 'var(--color-warning)' }}>
                   {lang === 'ar'
                     ? 'تم حفظ المسودة محلياً — ما زالت هناك أدلة ناقصة قبل اعتبار المشروع مكتملاً.'
                     : 'Draft saved locally — some required lessons, exercises, deliverables, or artifact fields are still incomplete.'}
@@ -514,7 +523,7 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className="ltr-isolate rounded-lg px-2.5 py-1 font-mono text-xs font-bold"
-                    style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-cyan)' }}
+                    style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-accent-text)' }}
                   >
                     {p.courseCode}
                   </span>

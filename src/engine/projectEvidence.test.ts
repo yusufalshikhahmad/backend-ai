@@ -7,6 +7,7 @@ import {
   AIB100_LESSON_SLUGS_ORDER,
   evaluateProjectReadiness,
   getAib100ProgressSummary,
+  isValidArtifactUrl,
 } from './projectEvidence';
 
 test('project never reaches evidence_ready from empty or partial progress', () => {
@@ -41,7 +42,7 @@ test('project reaches evidence_ready only when lessons, exercises, deliverables,
   }
   const allDeliverables = proj.milestones.flatMap((ms) => ms.deliverables.map((_, i) => `${ms.id}-${i}`));
 
-  const completeState = {
+  const unsubmittedState = {
     ...DEFAULT_LEARNER_STATE,
     completedBlockIds,
     completedExercises: [...AIB100_LAB_EXERCISES_ORDER],
@@ -51,6 +52,20 @@ test('project reaches evidence_ready only when lessons, exercises, deliverables,
         completedDeliverables: allDeliverables,
         artifactUrl: 'https://github.com/example/aib100-service',
         reflectionNote: 'Verified chmod 600, .gitignore, log triage, and MODEL_API_KEY startup.',
+      },
+    },
+  };
+
+  const draftReport = evaluateProjectReadiness(proj, unsubmittedState, LESSONS);
+  assert.equal(draftReport.isEvidenceReady, true);
+  assert.equal(draftReport.isSubmitted, false);
+  assert.equal(draftReport.status, 'in_progress');
+
+  const completeState = {
+    ...unsubmittedState,
+    projects: {
+      [proj.slug]: {
+        ...unsubmittedState.projects[proj.slug],
         submittedAt: Date.now(),
       },
     },
@@ -60,6 +75,15 @@ test('project reaches evidence_ready only when lessons, exercises, deliverables,
   assert.equal(readyReport.isEvidenceReady, true);
   assert.equal(readyReport.status, 'evidence_ready');
   assert.equal(readyReport.completedMilestonesCount, 4);
+});
+
+test('isValidArtifactUrl enforces real http/https URLs with dotted hosts', () => {
+  assert.equal(isValidArtifactUrl('https://github.com/user/repo'), true);
+  assert.equal(isValidArtifactUrl('http://git.example.org/aib100'), true);
+  assert.equal(isValidArtifactUrl('https://localhost'), false);
+  assert.equal(isValidArtifactUrl('https://'), false);
+  assert.equal(isValidArtifactUrl('javascript:alert(1)'), false);
+  assert.equal(isValidArtifactUrl('ftp://files.example.com/a'), false);
 });
 
 test('getAib100ProgressSummary aggregates all 6 AIB-100 lessons and points to active lesson', () => {
@@ -81,3 +105,4 @@ test('getAib100ProgressSummary aggregates all 6 AIB-100 lessons and points to ac
   assert.ok(mid.pct > 0 && mid.pct < 100);
   assert.equal(mid.activeLessonSlug, 'aib-100-files-env-secrets');
 });
+

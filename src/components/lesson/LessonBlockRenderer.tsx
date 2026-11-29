@@ -429,7 +429,7 @@ export const LessonBlockRenderer: React.FC<LessonBlockRendererProps> = ({
                 question={linkedQuestion}
                 lang={lang}
                 onAnswered={(c) => {
-                  if (c === 'correct' || linkedQuestion.type === 'short_answer') {
+                  if (c === 'correct' || (linkedQuestion.type === 'short_answer' && c !== 'incorrect')) {
                     onMarkBlockCompleted(block.id);
                   }
                 }}

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import {
   Language,
   ThemeMode,
@@ -8,10 +8,11 @@ import {
   ReviewSchedulerConfig,
 } from '../types/academy';
 import {
-  DEFAULT_LEARNER_STATE,
+  createDefaultLearnerState,
   loadLearnerState,
   saveLearnerState,
   clearLearnerState,
+  deleteAllLocalStorageData,
   computeNextAttempt,
   createAttemptHistoryEntry,
 } from '../state/learnerStore';
@@ -47,6 +48,7 @@ interface AcademyContextValue {
   loadDemoReviewItems: () => void;
   clearDemoReviewItems: () => void;
   resetAllProgress: () => void;
+  deleteAllLocalData: () => void;
 }
 
 const AcademyContext = createContext<AcademyContextValue | null>(null);
@@ -80,15 +82,20 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [route, setRoute] = useState<string>(() => window.location.pathname || '/');
   const [learner, setLearner] = useState<LearnerState>(() => loadLearnerState());
+  const learnerRef = useRef<LearnerState>(learner);
+  learnerRef.current = learner;
+  const suppressPrefSaveRef = useRef(false);
 
   useEffect(() => {
     const html = document.documentElement;
     html.lang = lang;
     html.dir = lang === 'ar' ? 'rtl' : 'ltr';
-    try {
-      window.localStorage.setItem('ai_eng_lang', lang);
-    } catch {
-      // ignore
+    if (!suppressPrefSaveRef.current) {
+      try {
+        window.localStorage.setItem('ai_eng_lang', lang);
+      } catch {
+        // ignore
+      }
     }
   }, [lang]);
 
@@ -96,10 +103,12 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const html = document.documentElement;
     html.classList.remove('dark', 'light');
     html.classList.add(theme);
-    try {
-      window.localStorage.setItem('ai_eng_theme', theme);
-    } catch {
-      // ignore
+    if (!suppressPrefSaveRef.current) {
+      try {
+        window.localStorage.setItem('ai_eng_theme', theme);
+      } catch {
+        // ignore
+      }
     }
   }, [theme]);
 
@@ -110,10 +119,12 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } else {
       html.classList.remove('reduced-motion');
     }
-    try {
-      window.localStorage.setItem('ai_eng_reduced_motion', String(reducedMotion));
-    } catch {
-      // ignore
+    if (!suppressPrefSaveRef.current) {
+      try {
+        window.localStorage.setItem('ai_eng_reduced_motion', String(reducedMotion));
+      } catch {
+        // ignore
+      }
     }
   }, [reducedMotion]);
 
@@ -161,6 +172,7 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const updateLearner = useCallback((updater: (prev: LearnerState) => LearnerState) => {
     setLearner((prev) => {
       const next = updater(prev);
+      learnerRef.current = next;
       saveLearnerState(next);
       return next;
     });
@@ -226,23 +238,32 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     hintCount: number,
     assessmentMode: 'objective' | 'self_rubric' = 'objective'
   ): AttemptRecord => {
-    let created!: AttemptRecord;
+    const current = learnerRef.current;
+    const created = computeNextAttempt(
+      questionId,
+      correctness,
+      hintCount,
+      current.attempts[questionId],
+      assessmentMode,
+      Date.now(),
+      current.reviewConfig
+    );
     updateLearner((prev) => {
-      created = computeNextAttempt(
+      const nextAttempt = computeNextAttempt(
         questionId,
         correctness,
         hintCount,
         prev.attempts[questionId],
         assessmentMode,
-        Date.now(),
+        created.timestamp,
         prev.reviewConfig
       );
-      const historyEntry = createAttemptHistoryEntry(created);
+      const historyEntry = createAttemptHistoryEntry(nextAttempt);
       return {
         ...prev,
         attempts: {
           ...prev.attempts,
-          [questionId]: created,
+          [questionId]: nextAttempt,
         },
         attemptHistory: [historyEntry, ...prev.attemptHistory].slice(0, 100),
       };
@@ -363,20 +384,58 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const resetAllProgress = useCallback(() => {
     clearLearnerState();
-    setLearner({ ...DEFAULT_LEARNER_STATE });
+    const fresh = createDefaultLearnerState();
+    learnerRef.current = fresh;
+    setLearner(fresh);
+  }, []);
+
+  const deleteAllLocalData = useCallback(() => {
+    suppressPrefSaveRef.current = true;
+    const fresh = createDefaultLearnerState();
+    learnerRef.current = fresh;
+    setLearner(fresh);
+    setLangState('ar');
+    setThemeState('dark');
+    setReducedMotionState(false);
+    deleteAllLocalStorageData();
+  }, []);
+
+  const setLang = useCallback((next: Language) => {
+    suppressPrefSaveRef.current = false;
+    setLangState(next);
+  }, []);
+
+  const toggleLang = useCallback(() => {
+    suppressPrefSaveRef.current = false;
+    setLangState((l) => (l === 'ar' ? 'en' : 'ar'));
+  }, []);
+
+  const setTheme = useCallback((next: ThemeMode) => {
+    suppressPrefSaveRef.current = false;
+    setThemeState(next);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    suppressPrefSaveRef.current = false;
+    setThemeState((t) => (t === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const setReducedMotion = useCallback((v: boolean) => {
+    suppressPrefSaveRef.current = false;
+    setReducedMotionState(v);
   }, []);
 
   return (
     <AcademyContext.Provider
       value={{
         lang,
-        setLang: setLangState,
-        toggleLang: () => setLangState((l) => (l === 'ar' ? 'en' : 'ar')),
+        setLang,
+        toggleLang,
         theme,
-        setTheme: setThemeState,
-        toggleTheme: () => setThemeState((t) => (t === 'dark' ? 'light' : 'dark')),
+        setTheme,
+        toggleTheme,
         reducedMotion,
-        setReducedMotion: setReducedMotionState,
+        setReducedMotion,
         route,
         navigate,
         learner,
@@ -392,6 +451,7 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         loadDemoReviewItems,
         clearDemoReviewItems,
         resetAllProgress,
+        deleteAllLocalData,
       }}
     >
       {children}

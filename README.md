@@ -1,27 +1,28 @@
-# AI Backend Engineering — Interactive Learning Platform
+# AI Engineering Academy by 404 Found
 
-منصة تعليمية عربية/إنجليزية تحول منهج AI Backend Engineering — Python on Linux إلى رحلة تفاعلية ومبنية على المشاريع، بدل تجربة PDF وفيديوهات فقط.
+منصة تعليمية عربية/إنجليزية (RTL / LTR) تحول منهج **AI Backend Engineering — Python on Linux** (و **Windows PowerShell 7 + WSL2**) إلى استوديو هندسي تفاعلي ومبني على المشاريع، مقترن بالمساعد الهندسي **404 Found AI** (بمعمارية BYOK لحماية مفاتيح الطلاب).
 
-**الحالة:** Prototype 0.7 — M1.4 Core Curriculum Expansion & M1.5 Cloud Sync, Auth & Automated GitHub Repo Verifier  
-تجمع المنصة الآن بين تجربة **تخصيص نظام التشغيل عند الزيارة الأولى (`Linux Bash & POSIX` مقابل `Windows PowerShell 7 + WSL2 Bridge`)**، وتصميم **Precision Engineering Studio**، ومحرك المحاكيات العميقة ومختبر **Python 3.12**، وتوسعة المنهج الأساسية عبر **6 مقررات كاملة (`AIB-100`, `AIB-101`, `AIB-102`, `AIB-110`, `AIB-301`, `AIB-302`)**، بالإضافة إلى **المزامنة السحابية الاختيارية (`Firebase Google Sign-In` + `PostgreSQL Cloud SQL` + `Drizzle ORM`)** و**مدقّق مستودعات GitHub الآلي** بمعايير النظافة الهندسية والأمنية دون تنفيذ شيفرة الطالب.
+**الحالة الحالية:** Prototype 0.7 + **M0/M1 Recovery & Architecture Reconciliation**  
+- **البنية المعتمدة حالياً (`ADR-001` – `ADR-006`):** واجهة React 19 + TypeScript + Vite 6 + Tailwind v4، مع خادم **Express 5 + Drizzle ORM + Cloud SQL PostgreSQL** ومصادقة **Firebase Google Sign-In** الاختيارية.
+- **مدير الحزم الوحيد المعتمد:** **`npm`** (`package-lock.json` فقط؛ تم حذف `bun.lock` لتطابق كامل مع GitHub Actions CI على Node 22).
+- **ملاحظة التوثيق التاريخي:** المستندات الأقدم مثل `docs/35-stage4-delivery-report.md` (مرحلة ما قبل الخادم) و `docs/M1/04` (مسودة FastAPI/خادم AI بروكسي) محفوظة كسجل تاريخي فقط؛ المرجع المعماري الملزم حالياً هو **`docs/36` حتى `docs/42`**.
 
-## Current Verified Inventory (M1.1 – M1.5)
-- **First-Visit OS Onboarding & Dual-Shell Engine (M1.1 + Terminal v2):** Welcome OS selection canvas (`Linux` vs `Windows PowerShell 7 + WSL2 Bridge`), `LearnerState` schema v4 migration, `osContentResolver.ts`, `commandTranslator.ts` (16+ command pairs), and Dual-Shell Virtual Terminal v2 with **`Tab` Autocomplete** and inline **Cross-OS Equivalent** strip.
-- **Precision Engineering Studio UI (M1.2):** 60-30-10 Graphite Dark / Alabaster Light palette, `IBM Plex Sans Arabic` + `Plus Jakarta Sans` + `JetBrains Mono`, Zero-Pill metadata hierarchy, global **`⌘K / Ctrl+K` Command Palette & Live Translator**, Two-Zone Interactive Workbench, and Interactive SVG Curriculum Dependency Graph.
-- **Deep AI Simulators, Python Sandbox & Incident Triage (M1.3 / M2):**
-  - 4 interactive engineering simulators (`src/engine/aiSimulatorsMath.ts` + `/lab/ai-simulators`): VRAM & KV-Cache OOM lab, 2D Vector + BM25 Hybrid RAG Space, Bilingual AR/EN BPE & Causal Attention Lens, and FastAPI Async vs Blocking Sync timeline.
-  - Tier-1 Client-Side Browser Python Lab (`/lab/python-sandbox` + `src/engine/pythonSandbox.ts`): 5 AI backend challenges (`AIB-101` Log Triage, `AIB-102` `pathlib` Path Guard, `AIB-110` Cosine Similarity, `AIB-301` Retry Backoff, `AIB-302` RAG Chunker) with visible + hidden tests, OS `pathlib` notes, progressive hints, and optional Pyodide 3.12 Web Worker with `4000ms` infinite-loop kill switch.
-  - Production Incident Triage Mode (`/lab/incident-triage` + `src/engine/incidentEngine.ts`): live `02:14 UTC — RAG API 503` investigation with live file inspector, Dual-Shell terminal, root-cause check, `.env` hardening (`600` / ACL), and postmortem logger.
-  - **FSRS-4.5 Spaced Repetition (`src/engine/fsrsEngine.ts`), Skill Knowledge Graph (`src/engine/skillGraphEngine.ts`), & Zero-Hint Diagnostic Placement Check (`src/engine/diagnosticEngine.ts`)**: unlocks `AIB-101` (`Tested Out`) at `>= 5/6`.
-- **Core Curriculum Expansion (M1.4):** 16 approved bilingual lessons (126 interactive blocks), 37 checkpoints with 3-tier hints and misconception diagnostics, 6 engineering project workspaces (`AIB-100`, `AIB-101`, `AIB-102`, `AIB-110`, `AIB-301`, `AIB-302`), OS-adaptive Windows variants, and embedded interactive simulators directly inside lessons.
-- **Hybrid Cloud Sync, Auth & Automated GitHub Repo Verifier (M1.5):**
-  - Full-stack Express + Vite server (`server.ts`) backed by **Cloud SQL PostgreSQL** + **Drizzle ORM** (`src/db/schema.ts`, `src/db/repository.ts`) and **Firebase Google Sign-In** (`src/lib/firebase.ts`, `src/middleware/auth.ts`).
-  - Local-First Guest Mode + non-destructive union/last-write-wins merge (`src/engine/syncMerge.ts`) on first sign-in (`POST /api/v1/progress/import-local`) + Right-to-Erasure full account deletion (`DELETE /api/v1/account`).
-  - Automated public GitHub Repo Rubric Verifier (`POST /api/v1/projects/verify-github` + `src/engine/githubVerifier.ts`): static tree + `.gitignore` hygiene & `.env` secret-leak inspection with clickable GitHub evidence links and zero code execution.
-- **Accessibility, Privacy & Automated QA:** 80 unit tests (`node:test`), `@axe-core/playwright` WCAG 2.2 AA scans across routes, zero-overflow mobile checks, content schema validator (`npm run content:validate`), and Playwright E2E test suites (`npm run test:e2e`).
-- **Next Planned Milestone (`docs/M1/`):** Grounded Socratic AI Tutor (`M1.6`).
+## Current Verified Inventory (Observed)
+- **Curriculum Catalog & Published Content (`npm run content:validate`):** **16 courses** mapped to the 148-page official PDF (`6 published`: `AIB-100`, `AIB-101`, `AIB-102`, `AIB-110`, `AIB-301`, `AIB-302`; `10 catalog_only` scheduled for M4 & M6), **16 lessons**, **126 interactive blocks**, **37 checkpoints**, **4 dual-shell terminal exercises**, **5 Pyodide Python sandbox challenges**, and **6 project workspaces**.
+- **First-Visit OS Onboarding & Dual-Shell Engine:** Welcome OS selection canvas (`Linux Bash` vs `Windows PowerShell 7 + WSL2 Bridge`), `LearnerState` schema v4 migration, `osContentResolver.ts`, `commandTranslator.ts`, and Dual-Shell Virtual Terminal v2 with `Tab` autocomplete and inline Cross-OS equivalents.
+- **Precision Engineering Studio UI:** 60-30-10 Graphite Dark / Alabaster Light palette, `IBM Plex Sans Arabic` + `Plus Jakarta Sans` + `JetBrains Mono`, Zero-Pill metadata hierarchy, global `⌘K / Ctrl+K` Command Palette, Two-Zone Interactive Workbench, and Interactive SVG Curriculum Dependency Graph.
+- **Deep AI Simulators, Python Sandbox & Incident Triage:**
+  - 4 interactive engineering simulators (`/lab/ai-simulators`): VRAM & KV-Cache OOM lab, 2D Vector + BM25 Hybrid RAG Space, Bilingual AR/EN BPE & Causal Attention Lens, and FastAPI Async vs Blocking Sync timeline.
+  - Client-Side Browser Python Lab (`/lab/python-sandbox`): 5 AI backend challenges with visible + hidden tests and optional Pyodide 3.12 Web Worker (`4000ms` infinite-loop kill switch).
+  - Production Incident Triage Mode (`/lab/incident-triage`): `02:14 UTC — RAG API 503` live debugging scenario.
+  - **FSRS-4.5 Spaced Repetition**, **Skill Knowledge Graph**, and **Zero-Hint Diagnostic Placement Check**.
+- **Hybrid Cloud Sync, Auth & Automated GitHub Repo Verifier (`server.ts`):**
+  - Express 5 + Cloud SQL PostgreSQL + Drizzle ORM (`6` tables) + Firebase Google Sign-In (`Local-First` Guest Mode + non-destructive merge + `DELETE /api/v1/account` Right-to-Erasure).
+  - Automated SSRF-safe public GitHub Repo Rubric Verifier (`POST /api/v1/projects/verify-github`) with zero code execution.
+- **Automated Verification (`npm` + Playwright + Axe):** **80 unit tests** (`node:test`), `@axe-core/playwright` WCAG 2.2 AA scans, responsive reflow checks, content schema validation, and full-stack Playwright E2E suite.
+- **Next Approved Milestones (`docs/41-roadmap-and-acceptance-gates.md`):** **M2** (`404 Found AI` UI & BYOK Providers) → **M3** (Context-Aware Tutor, Local Retriever & Golden Eval) → **M4** (Core Semesters 2–3) → **M5** (Advanced NLP & Arabic Language Intelligence) → **M6** (Semester 4 & Capstone) → **M7** (Pilot & Production Hardening).
 
-## Development & Verification Commands
+## Development & Verification Commands (`npm` Only)
 ```bash
 npm ci
 npm run lint
@@ -94,14 +95,23 @@ npm run test:e2e
 - [Content Authoring Guide (Schema v2)](docs/32-content-authoring-guide.md)
 - [Student Pilot Protocol & Observation Guide](docs/33-student-pilot-protocol.md)
 - [Local Data, Privacy & Storage Audit](docs/34-local-data-and-privacy-audit.md)
-- [Stage 4 Delivery Report](docs/35-stage4-delivery-report.md)
+- [Stage 4 Delivery Report (Historical Pre-Backend Baseline)](docs/35-stage4-delivery-report.md)
 
-## Next-Generation Plan — M1 (`docs/M1/`)
+## 404 Found Authoritative Architecture & Master Roadmap (`docs/36` – `docs/42`)
+- [Current Platform Audit & Reconciliation](docs/36-current-platform-audit.md)
+- [404 Found Product Architecture & ADRs](docs/37-404-found-product-architecture.md)
+- [404 Found AI — BYOK Provider Architecture & Security Model](docs/38-byok-ai-provider-security.md)
+- [Full 16-Course Curriculum Completion Map](docs/39-curriculum-completion-map.md)
+- [Advanced NLP & Arabic Language Intelligence Specialization](docs/40-advanced-nlp-specialization.md)
+- [Execution Roadmap & Acceptance Gates (M0 – M7)](docs/41-roadmap-and-acceptance-gates.md)
+- [404 Found AI Evaluation Plan & Golden Test Harness](docs/42-404-found-ai-evaluation-plan.md)
+
+## Historical M1 Planning Docs (`docs/M1/` — Partially Superseded by `docs/36`–`docs/42`)
 - [M1 Master Plan Overview](docs/M1/00-M1-MASTER-PLAN.md)
 - [M1.1 — First-Visit OS Onboarding (Linux vs. Windows/WSL2) & Adaptive Content](docs/M1/01-M1-OS-ONBOARDING-AND-ADAPTIVE-CONTENT.md)
 - [M1.2 — Precision Engineering Studio UI/UX & Design System Revolution](docs/M1/02-M1-UI-UX-DESIGN-SYSTEM-REVOLUTION.md)
 - [M1.3 — Dual-Shell Engine, Pyodide Python Lab, Deep Simulators & FSRS](docs/M1/03-M1-LEARNING-ENGINE-AND-SIMULATORS.md)
-- [M1.4 — Hybrid Backend, Cloud Sync, Grounded Socratic AI Tutor & Security](docs/M1/04-M1-PLATFORM-ARCHITECTURE-BACKEND-AND-AI-TUTOR.md)
+- [M1.4 — Hybrid Backend & AI Tutor Draft (Superseded by ADR-001 & ADR-002)](docs/M1/04-M1-PLATFORM-ARCHITECTURE-BACKEND-AND-AI-TUTOR.md)
 - [M1.5 — Execution Roadmap, Sprints, Risk Register & Starter Prompts](docs/M1/05-M1-EXECUTION-ROADMAP-SPRINTS-AND-PROMPTS.md)
 
 ## MVP

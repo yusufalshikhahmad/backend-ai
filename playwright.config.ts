@@ -29,8 +29,12 @@ export default defineConfig({
         },
   },
   webServer: {
-    command: 'npm run preview -- --port 3000 --host 127.0.0.1',
-    url: 'http://127.0.0.1:3000',
+    command: 'npx tsx server.ts',
+    url: 'http://127.0.0.1:3000/api/v1/health',
+    env: {
+      NODE_ENV: 'production',
+      PORT: '3000',
+    },
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

@@ -15,7 +15,11 @@ import { useAcademy } from '../context/AcademyContext';
 import { COURSES, SEMESTER_META } from '../data/curriculum';
 import { LESSONS, QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
 import { evaluateAllCourses } from '../state/learnerStore';
-import { getLessonMasterySummary } from '../engine/masteryEngine';
+import {
+  getAcademyProgressSummary,
+  getLessonMasterySummary,
+  isCoursePublished,
+} from '../engine/masteryEngine';
 import { resolveLessonForOs } from '../engine/osContentResolver';
 import { StatusBadge } from '../components/StatusBadge';
 import { NotFoundState } from '../components/NotFoundState';
@@ -36,6 +40,10 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
   const [openSemesters, setOpenSemesters] = useState<Record<number, boolean>>({ 1: true, 2: true, 3: true, 4: true });
 
   const evaluations = useMemo(() => evaluateAllCourses(learner), [learner]);
+  const academySummary = useMemo(
+    () => getAcademyProgressSummary(COURSES, learner, LESSONS, QUIZ_QUESTIONS),
+    [learner]
+  );
 
   const selectedCourse: Course | undefined = selectedSlug
     ? COURSES.find((c) => c.slug === selectedSlug)
@@ -138,12 +146,12 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
                   </span>
                 </>
               )}
-              {!selectedCourse.verifiedSource && (
+              {!isCoursePublished(selectedCourse) && (
                 <>
                   <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>·</span>
                   <span className="inline-flex items-center gap-1 font-medium" style={{ color: 'var(--color-warning)' }}>
                     <AlertTriangle className="h-3.5 w-3.5" />
-                    {lang === 'ar' ? 'بحاجة إلى مراجعة المصدر' : 'Pending PDF verification'}
+                    {lang === 'ar' ? 'مخطط في الفهرس — قريباً (الفصل الرابع)' : 'Catalog Planned — Semester 4'}
                   </span>
                 </>
               )}
@@ -184,8 +192,8 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
               style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}
             >
               {lang === 'ar'
-                ? 'محتوى الدروس التفصيلي لهذا المقرر قيد الإعداد (النسخة الحالية تركّز على إثبات AIB-100 ومعاينة AIB-302/AIB-303).'
-                : 'Detailed lesson blocks for this course are not published yet (current release focuses on AIB-100 plus AIB-302/AIB-303 previews).'}
+                ? 'هذا المقرر ضمن خطة الفصل الرابع (Catalog Only) ومستبعد حالياً من نسبة إنجازك الإجمالية حتى نشر دروسه ومشاريعه المعتمدة.'
+                : 'This Semester 4 course is currently Catalog Only (planned) and excluded from your active completion percentage until its verified lessons are published.'}
             </div>
           )}
 
@@ -309,10 +317,26 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
           <h1 className="text-2xl font-bold sm:text-3xl" style={{ color: 'var(--color-text-primary)' }}>
             {lang === 'ar' ? 'خريطة منهج هندسة الذكاء الاصطناعي الخلفية' : 'AI Backend Engineering Curriculum Map'}
           </h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-            {lang === 'ar'
-              ? '١٦ مقرراً موزعة على ٤ فصول. يغطي AIB-100 مساراً تفاعلياً مكيّفاً لـ Linux و Windows (٦ دروس، ٤ تمارين، ١٧ سؤالاً، ومشروعاً موثقاً).'
-              : '16 catalog courses across 4 semesters. AIB-100 includes an OS-adaptive 6-lesson interactive track (Linux + Windows/WSL2).'}
+          <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }} data-testid="curriculum-release-summary">
+            {lang === 'ar' ? (
+              <>
+                <span className="ltr-isolate font-mono font-semibold">{academySummary.publishedCoursesCount}/{academySummary.totalCatalogCount}</span>{' '}
+                مقرراً منشوراً بالكامل (الفصول ١–٣،{' '}
+                <span className="ltr-isolate font-mono font-semibold">{academySummary.totalPublishedLessonsCount}</span>{' '}
+                درساً تفاعلياً) و{' '}
+                <span className="ltr-isolate font-mono font-semibold">{academySummary.catalogOnlyCoursesCount}</span>{' '}
+                مقررات مخططة للفصل الرابع (مستبعدة من نسبة الإنجاز حتى نشرها).
+              </>
+            ) : (
+              <>
+                <span className="ltr-isolate font-mono font-semibold">{academySummary.publishedCoursesCount}/{academySummary.totalCatalogCount}</span>{' '}
+                courses published (Semesters 1–3,{' '}
+                <span className="ltr-isolate font-mono font-semibold">{academySummary.totalPublishedLessonsCount}</span>{' '}
+                interactive lessons) and{' '}
+                <span className="ltr-isolate font-mono font-semibold">{academySummary.catalogOnlyCoursesCount}</span>{' '}
+                Semester 4 catalog-only courses excluded from completion math.
+              </>
+            )}
           </p>
         </div>
 
@@ -676,14 +700,21 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
                                 <span className="ltr-isolate font-mono">{evalInfo.missingRequiredPrereqs.join(', ')}</span>
                               </p>
                             )}
-                            {!evalInfo?.hasPublishedContent && (
-                              <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                                {lang === 'ar' ? '· الدروس قيد الإعداد' : '· Lesson content pending'}
+                            {isCoursePublished(course) ? (
+                              <p className="text-[11px] font-medium" style={{ color: 'var(--color-success)' }}>
+                                {lang === 'ar' ? (
+                                  <>
+                                    · منشور (<span className="ltr-isolate font-mono">{course.modules.filter((m) => Boolean(m.lessonSlug)).length}</span> دروس)
+                                  </>
+                                ) : (
+                                  <>
+                                    · Published ({course.modules.filter((m) => Boolean(m.lessonSlug)).length} lessons)
+                                  </>
+                                )}
                               </p>
-                            )}
-                            {!course.verifiedSource && (
-                              <p className="text-[11px]" style={{ color: 'var(--color-warning)' }}>
-                                {lang === 'ar' ? '· بحاجة إلى مراجعة المصدر' : '· Pending source verification'}
+                            ) : (
+                              <p className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+                                {lang === 'ar' ? '· مخطط في الفهرس — قريباً (الفصل الرابع)' : '· Catalog Planned — Semester 4'}
                               </p>
                             )}
                             <div className="flex items-center gap-1 pt-1 text-xs font-semibold" style={{ color: 'var(--color-accent-text)' }}>

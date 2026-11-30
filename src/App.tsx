@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { AcademyProvider, useAcademy } from './context/AcademyContext';
 import { AuthProvider } from './context/AuthContext';
+import { AssistantProvider } from './context/AssistantContext';
 import { Navbar } from './components/Navbar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { NotFoundState } from './components/NotFoundState';
 import { OsOnboardingScreen } from './components/OsOnboardingScreen';
 import { CommandPalette } from './components/CommandPalette';
+import { AssistantDrawer } from './components/assistant/AssistantDrawer';
 import { HomePage } from './pages/HomePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { CurriculumMapPage } from './pages/CurriculumMapPage';
@@ -15,6 +17,8 @@ import { ReviewPage } from './pages/ReviewPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AuthorPreviewPage } from './pages/AuthorPreviewPage';
+
+const AssistantPage = lazy(() => import('./pages/AssistantPage'));
 
 const AppRouter: React.FC = () => {
   const { route, lang, navigate, osProfile } = useAcademy();
@@ -71,6 +75,19 @@ const AppRouter: React.FC = () => {
         return <ProjectsPage selectedSlug={slug} />;
       }
     }
+    if (cleanRoute === '/assistant') {
+      return (
+        <Suspense
+          fallback={
+            <main className="mx-auto max-w-[1360px] px-4 py-12 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
+              {lang === 'ar' ? 'جارٍ تحميل 404 Found AI...' : 'Loading 404 Found AI...'}
+            </main>
+          }
+        >
+          <AssistantPage />
+        </Suspense>
+      );
+    }
     if (cleanRoute === '/profile') {
       return <ProfilePage />;
     }
@@ -99,6 +116,7 @@ const AppRouter: React.FC = () => {
       </a>
       <Navbar />
       <CommandPalette />
+      <AssistantDrawer />
       <ErrorBoundary>
         <div id="main-content" tabIndex={-1} className="flex-1 outline-none">
           {renderPage()}
@@ -114,9 +132,17 @@ const AppRouter: React.FC = () => {
       >
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-2">
           <span className="ltr-isolate font-mono">
-            AI Engineering Academy · Linux &amp; Windows/WSL2
+            AI Engineering Academy by 404 Found · Linux &amp; Windows/WSL2
           </span>
           <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => navigate('/assistant')}
+              className="ltr-isolate font-semibold underline"
+              style={{ color: 'var(--color-accent-text)' }}
+            >
+              404 Found AI
+            </button>
             <button
               type="button"
               onClick={() => navigate('/author')}
@@ -127,8 +153,8 @@ const AppRouter: React.FC = () => {
             </button>
             <span>
               {lang === 'ar'
-                ? 'محاكي الطرفية يعمل محلياً بأمان مع مزامنة سحابية اختيارية'
-                : 'Terminal sandbox runs safely in-browser with optional cloud sync'}
+                ? 'محاكي الطرفية و BYOK يعملان محلياً بأمان مع مزامنة تقدم سحابية اختيارية'
+                : 'Terminal sandbox & BYOK AI run client-side with optional progress sync'}
             </span>
           </div>
         </div>
@@ -141,7 +167,9 @@ export const App: React.FC = () => {
   return (
     <AcademyProvider>
       <AuthProvider>
-        <AppRouter />
+        <AssistantProvider>
+          <AppRouter />
+        </AssistantProvider>
       </AuthProvider>
     </AcademyProvider>
   );

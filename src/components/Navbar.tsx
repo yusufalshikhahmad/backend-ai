@@ -15,6 +15,7 @@ import {
   Monitor,
   LogIn,
   UserCheck,
+  Bot,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { useAuth } from '../context/AuthContext';
@@ -78,6 +79,13 @@ export const Navbar: React.FC = () => {
       icon: LayoutDashboard,
       match: (r: string) => r.startsWith('/dashboard'),
     },
+    {
+      path: '/assistant',
+      label: '404 Found AI',
+      icon: Bot,
+      match: (r: string) => r.startsWith('/assistant'),
+      ltrLabel: true,
+    },
   ];
 
   const handleNav = (path: string) => {
@@ -110,15 +118,20 @@ export const Navbar: React.FC = () => {
           >
             AE
           </span>
-          <span className="ltr-isolate whitespace-nowrap text-xs font-bold tracking-tight sm:text-sm" style={{ color: 'var(--color-text-primary)' }}>
-            AI Engineering Academy
-          </span>
+          <div className="flex flex-col leading-tight">
+            <span className="ltr-isolate whitespace-nowrap text-xs font-bold tracking-tight sm:text-sm" style={{ color: 'var(--color-text-primary)' }}>
+              AI Engineering Academy
+            </span>
+            <span className="ltr-isolate hidden font-mono text-[10px] font-medium xl:inline" style={{ color: 'var(--color-text-muted)' }}>
+              by 404 Found
+            </span>
+          </div>
         </button>
 
-        {/* Zone 2: Primary Text Navigation (5 crisp links with underline active state) */}
+        {/* Zone 2: Primary Text Navigation (6 crisp links with underline active state) */}
         <nav
           aria-label={lang === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'}
-          className="hidden h-full items-center gap-1 lg:flex"
+          className="hidden h-full items-center gap-0.5 lg:flex xl:gap-1"
         >
           {navItems.map((item) => {
             const active = item.match(route);
@@ -128,16 +141,16 @@ export const Navbar: React.FC = () => {
                 type="button"
                 onClick={() => handleNav(item.path)}
                 aria-current={active ? 'page' : undefined}
-                className="relative flex h-full items-center px-3.5 text-sm font-semibold transition-colors"
+                className="relative flex h-full items-center whitespace-nowrap px-2.5 text-xs font-semibold transition-colors xl:px-3 xl:text-sm"
                 style={{
                   color: active ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
                 }}
               >
-                <span>{item.label}</span>
+                <span className={item.ltrLabel ? 'ltr-isolate' : undefined}>{item.label}</span>
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute inset-x-3 bottom-0 h-0.5 rounded-full"
+                    className="absolute inset-x-2.5 bottom-0 h-0.5 rounded-full"
                     style={{ backgroundColor: 'var(--color-action-primary)' }}
                   />
                 )}

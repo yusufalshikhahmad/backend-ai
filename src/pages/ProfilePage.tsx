@@ -15,9 +15,12 @@ import {
   LogIn,
   LogOut,
   RefreshCw,
+  Bot,
+  KeyRound,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { useAuth } from '../context/AuthContext';
+import { useAssistant } from '../context/AssistantContext';
 import { PREFERENCE_STORAGE_KEYS, STORAGE_KEY } from '../state/learnerStore';
 
 export const ProfilePage: React.FC = () => {
@@ -35,7 +38,15 @@ export const ProfilePage: React.FC = () => {
     resetAllProgress,
     deleteAllLocalData,
     learner,
+    navigate,
   } = useAcademy();
+  const {
+    activeProfile,
+    hasActiveKey,
+    hasEncryptedVault,
+    wipeAllKeysAndVault,
+    clearAllSessions,
+  } = useAssistant();
   const {
     user,
     authLoading,
@@ -48,7 +59,9 @@ export const ProfilePage: React.FC = () => {
     deleteCloudAccount,
   } = useAuth();
   const [confirmMode, setConfirmMode] = useState<'none' | 'reset' | 'delete_all' | 'delete_cloud'>('none');
-  const [statusMsg, setStatusMsg] = useState<'none' | 'reset' | 'deleted_all' | 'deleted_cloud' | 'delete_cloud_err'>('none');
+  const [statusMsg, setStatusMsg] = useState<
+    'none' | 'reset' | 'deleted_all' | 'deleted_cloud' | 'delete_cloud_err' | 'wiped_ai'
+  >('none');
   const [deletingCloud, setDeletingCloud] = useState(false);
 
   const completedBlocksTotal = Object.values(learner.completedBlockIds).reduce((a, b) => a + b.length, 0);
@@ -291,6 +304,85 @@ export const ProfilePage: React.FC = () => {
             {lang === 'ar'
               ? 'تعذّر إتمام حذف الحساب السحابي الآن. حاول مجدداً.'
               : 'Could not delete cloud account right now. Please try again.'}
+          </p>
+        )}
+      </section>
+
+      {/* 404 Found AI — BYOK Key Privacy & Isolation */}
+      <section
+        data-testid="profile-ai-privacy-section"
+        className="rounded-2xl border p-5"
+        style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Bot className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--color-accent-text)' }} />
+            <div>
+              <h2 className="text-base font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                {lang === 'ar' ? '404 Found AI — خصوصية مفاتيح BYOK' : '404 Found AI — BYOK Key Privacy'}
+              </h2>
+              <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+                {lang === 'ar'
+                  ? 'مفاتيح الذكاء الاصطناعي ومحادثات 404 Found AI معزولة تماماً عن المزامنة السحابية وخادم الأكاديمية. تبقى في ذاكرة الجلسة (أو خزنة Web Crypto المشفّرة اختيارياً على جهازك فقط).'
+                  : 'Your AI API keys and 404 Found AI chats are strictly isolated from Cloud Sync and Academy servers. Keys stay in session RAM (or an optional Web Crypto encrypted local vault).'}
+              </p>
+              <p className="ltr-isolate mt-2 font-mono text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                {activeProfile.label} ({activeProfile.model}) ·{' '}
+                {hasActiveKey
+                  ? lang === 'ar'
+                    ? 'مفتاح جلسة نشط'
+                    : 'Session key active'
+                  : lang === 'ar'
+                    ? 'لا يوجد مفتاح في الذاكرة'
+                    : 'No key in RAM'}
+                {hasEncryptedVault
+                  ? lang === 'ar'
+                    ? ' · خزنة محلية مشفّرة موجودة'
+                    : ' · Encrypted local vault present'
+                  : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/assistant')}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-action-primary)',
+                color: 'var(--color-accent-text)',
+              }}
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>{lang === 'ar' ? 'إدارة المزوّدين والمفاتيح' : 'Manage Providers & Keys'}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="profile-wipe-ai-keys-btn"
+              onClick={() => {
+                wipeAllKeysAndVault();
+                clearAllSessions();
+                setStatusMsg('wiped_ai');
+              }}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold whitespace-nowrap"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-error)',
+                color: 'var(--color-error)',
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{lang === 'ar' ? 'مسح مفاتيح ومحادثات AI' : 'Wipe AI Keys & Chats'}</span>
+            </button>
+          </div>
+        </div>
+        {statusMsg === 'wiped_ai' && (
+          <p role="status" className="mt-3 text-xs font-semibold" style={{ color: 'var(--color-success)' }}>
+            {lang === 'ar'
+              ? 'تم مسح جميع مفاتيح BYOK والخزنة المشفّرة وسجل محادثات 404 Found AI من هذا المتصفح.'
+              : 'All BYOK keys, encrypted vault data, and local 404 Found AI chats have been wiped.'}
           </p>
         )}
       </section>
@@ -584,6 +676,7 @@ export const ProfilePage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       if (confirmMode === 'delete_all') {
+                        wipeAllKeysAndVault();
                         deleteAllLocalData();
                         setStatusMsg('deleted_all');
                       } else {

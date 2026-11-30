@@ -205,3 +205,78 @@ export function getCourseMasterySummary(
     overallPct: reqTotal > 0 ? Math.round((reqDone / reqTotal) * 100) : 0,
   };
 }
+
+/**
+ * Returns true only for courses that have published or approved instructional content.
+ * Courses marked 'catalog_only' (or legacy unverified stubs without releaseStatus) are excluded
+ * from learner completion denominators so unfinished catalog entries never distort progress.
+ */
+export function isCoursePublished(course: Course): boolean {
+  if (course.releaseStatus) {
+    return course.releaseStatus === 'published' || course.releaseStatus === 'approved';
+  }
+  return Boolean(course.verifiedSource && course.primaryLessonSlug);
+}
+
+export function getPublishedCourses(courses: Course[]): Course[] {
+  return courses.filter(isCoursePublished);
+}
+
+export interface AcademyProgressSummary {
+  publishedCoursesCount: number;
+  catalogOnlyCoursesCount: number;
+  totalCatalogCount: number;
+  completedCoursesCount: number;
+  masteredCoursesCount: number;
+  completedLessonsCount: number;
+  totalPublishedLessonsCount: number;
+  overallPublishedPct: number;
+}
+
+export function getAcademyProgressSummary(
+  courses: Course[],
+  learner: LearnerState,
+  lessonsBySlug: Record<string, Lesson>,
+  questionsById: Record<string, QuizQuestion>
+): AcademyProgressSummary {
+  const published = getPublishedCourses(courses);
+  const catalogOnlyCount = courses.length - published.length;
+
+  let completedCoursesCount = 0;
+  let masteredCoursesCount = 0;
+  let completedLessonsCount = 0;
+  let totalPublishedLessonsCount = 0;
+  let reqBlocksTotal = 0;
+  let reqBlocksDone = 0;
+
+  for (const course of published) {
+    const summary = getCourseMasterySummary(course, learner, lessonsBySlug, questionsById);
+    totalPublishedLessonsCount += summary.totalLessons;
+    completedLessonsCount += summary.completedOrMasteredCount;
+
+    if (summary.totalLessons > 0 && summary.completedOrMasteredCount === summary.totalLessons) {
+      completedCoursesCount += 1;
+    }
+    if (summary.totalLessons > 0 && summary.masteredCount === summary.totalLessons) {
+      masteredCoursesCount += 1;
+    }
+
+    for (const l of summary.lessons) {
+      reqBlocksTotal += l.requiredBlocksTotal;
+      reqBlocksDone += l.requiredBlocksDone;
+    }
+  }
+
+  return {
+    publishedCoursesCount: published.length,
+    catalogOnlyCoursesCount: catalogOnlyCount,
+    totalCatalogCount: courses.length,
+    completedCoursesCount,
+    masteredCoursesCount,
+    completedLessonsCount,
+    totalPublishedLessonsCount,
+    overallPublishedPct:
+      reqBlocksTotal > 0 ? Math.round((reqBlocksDone / reqBlocksTotal) * 100) : 0,
+  };
+}
+

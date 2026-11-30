@@ -126,6 +126,26 @@ export const HomePage: React.FC = () => {
       navigate(mode === 'lab' ? '/lab/linux-aib100' : `/lesson/${aibSummary.activeLessonSlug}`);
       return;
     }
+    if (q.includes('bayes') || q.includes('perplexity') || q.includes('bootstrap') || q.includes('بايز') || q.includes('احتمالات') || q.includes('aib-111')) {
+      navigate('/lesson/aib-111-bayes-mle-cross-entropy');
+      return;
+    }
+    if (q.includes('parquet') || q.includes('dvc') || q.includes('leakage') || q.includes('تسريب') || q.includes('تطويل') || q.includes('عربي') || q.includes('aib-120')) {
+      navigate('/lesson/aib-120-arabic-prep-anti-leakage');
+      return;
+    }
+    if (q.includes('churn') || q.includes('pr-auc') || q.includes('pickle') || q.includes('boosting') || q.includes('تعلم الآلة') || q.includes('aib-201')) {
+      navigate('/lesson/aib-201-erm-regularization-cv');
+      return;
+    }
+    if (q.includes('autograd') || q.includes('layernorm') || q.includes('adamw') || q.includes('تعلم عميق') || q.includes('aib-202')) {
+      navigate('/lesson/aib-202-autograd-tensors-nn-module');
+      return;
+    }
+    if (q.includes('transformer') || q.includes('bpe') || q.includes('lora') || q.includes('qlora') || q.includes('kv cache') || q.includes('arabert') || q.includes('محولات') || q.includes('aib-203')) {
+      navigate('/lesson/aib-203-bpe-causal-attention-minigpt');
+      return;
+    }
     if (q.includes('rag') || q.includes('استرجاع') || q.includes('تقطيع') || q.includes('aib-302')) {
       navigate(mode === 'lab' ? '/lab/rag-playground' : '/lesson/aib-302-rag-foundations');
       return;

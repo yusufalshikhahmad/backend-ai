@@ -28,7 +28,12 @@ import {
   getAib100ProgressSummary,
   isLessonCompleted,
 } from '../engine/projectEvidence';
-import { getCourseMasterySummary, getLessonMasterySummary } from '../engine/masteryEngine';
+import {
+  getAcademyProgressSummary,
+  getCourseMasterySummary,
+  getLessonMasterySummary,
+  isCoursePublished,
+} from '../engine/masteryEngine';
 import { evaluateSkillKnowledgeGraph } from '../engine/skillGraphEngine';
 
 export const DashboardPage: React.FC = () => {
@@ -36,6 +41,7 @@ export const DashboardPage: React.FC = () => {
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const aibSummary = getAib100ProgressSummary(learner, LESSONS);
   const courseMastery = getCourseMasterySummary(COURSES[0], learner, LESSONS, QUIZ_QUESTIONS);
+  const academyProgress = getAcademyProgressSummary(COURSES, learner, LESSONS, QUIZ_QUESTIONS);
   const skillNodes = evaluateSkillKnowledgeGraph(learner, QUIZ_QUESTIONS);
   const aibDiagnostic = learner.diagnosticResults?.['AIB-100'];
   const rawActiveLesson = LESSONS[aibSummary.activeLessonSlug] ?? LESSONS['aib-100-linux-files-terminal'];
@@ -569,12 +575,38 @@ export const DashboardPage: React.FC = () => {
 
       {/* Curriculum Journey Preview */}
       <section className="rounded-2xl border p-5 sm:p-6" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}>
-        <h2 className="text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>
-          {lang === 'ar' ? 'نظرة على الفصول الأربعة' : '4-Semester Curriculum Overview'}
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>
+            {lang === 'ar' ? 'نظرة على الفصول الأربعة' : '4-Semester Curriculum Overview'}
+          </h2>
+          <p className="text-xs tabular-nums" style={{ color: 'var(--color-text-secondary)' }} data-testid="dashboard-published-denominator">
+            {lang === 'ar' ? (
+              <>
+                التقدّم النشط:{' '}
+                <span className="ltr-isolate font-mono font-semibold" style={{ color: 'var(--color-accent-text)' }}>
+                  {academyProgress.completedLessonsCount}/{academyProgress.totalPublishedLessonsCount}
+                </span>{' '}
+                درس منشور (عبر{' '}
+                <span className="ltr-isolate font-mono font-semibold">{academyProgress.publishedCoursesCount}</span>{' '}
+                مقرراً منشوراً ·{' '}
+                <span className="ltr-isolate font-mono">{academyProgress.catalogOnlyCoursesCount}</span>{' '}
+                مخطط مستبعد)
+              </>
+            ) : (
+              <>
+                Active Progress:{' '}
+                <span className="ltr-isolate font-mono font-semibold" style={{ color: 'var(--color-accent-text)' }}>
+                  {academyProgress.completedLessonsCount}/{academyProgress.totalPublishedLessonsCount}
+                </span>{' '}
+                published lessons ({academyProgress.publishedCoursesCount} published courses · {academyProgress.catalogOnlyCoursesCount} planned excluded)
+              </>
+            )}
+          </p>
+        </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {([1, 2, 3, 4] as const).map((sem) => {
             const semCourses = COURSES.filter((c) => c.semester === sem);
+            const publishedInSem = semCourses.filter(isCoursePublished).length;
             return (
               <button
                 key={sem}
@@ -583,9 +615,14 @@ export const DashboardPage: React.FC = () => {
                 className="min-w-0 rounded-xl border p-4 text-start transition-colors hover:opacity-95"
                 style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
               >
-                <span className="text-xs font-semibold" style={{ color: 'var(--color-accent-text)' }}>
-                  {SEMESTER_META[sem].title[lang]}
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold" style={{ color: 'var(--color-accent-text)' }}>
+                    {SEMESTER_META[sem].title[lang]}
+                  </span>
+                  <span className="ltr-isolate font-mono text-[11px] tabular-nums" style={{ color: publishedInSem > 0 ? 'var(--color-success)' : 'var(--color-text-muted)' }}>
+                    {publishedInSem}/{semCourses.length}
+                  </span>
+                </div>
                 <p className="ltr-isolate mt-1.5 font-mono text-xs" style={{ color: 'var(--color-text-secondary)' }}>
                   {semCourses.map((c) => c.code).join(' · ')}
                 </p>

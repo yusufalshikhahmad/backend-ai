@@ -13,8 +13,10 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Monitor,
+  Bot,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useAssistant } from '../context/AssistantContext';
 import { LESSONS, QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
 import { TERMINAL_EXERCISES } from '../data/terminalExercises';
 import { NotFoundState } from '../components/NotFoundState';
@@ -82,6 +84,7 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
     saveReflection,
     markExerciseCompleted,
   } = useAcademy();
+  const { openAssistantDrawer } = useAssistant();
 
   const rawLesson = LESSONS[slug];
   const lesson = rawLesson ? resolveLessonForOs(rawLesson, osProfile) : undefined;
@@ -200,8 +203,37 @@ export const LessonPlayerPage: React.FC<{ slug: string }> = ({ slug }) => {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {lesson.osAdaptive && <OsTrackSwitcher lessonSlug={lesson.slug} compact />}
+
+            <button
+              type="button"
+              data-testid="lesson-ask-ai-btn"
+              onClick={() => {
+                const isQuiz = currentBlock.type === 'quiz' || currentBlock.type === 'prediction';
+                openAssistantDrawer({
+                  mode: isQuiz ? 'socratic_hint' : 'explain_concept',
+                  spoilerLock: isQuiz,
+                });
+              }}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-action-primary)',
+                color: 'var(--color-accent-text)',
+              }}
+            >
+              <Bot className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {lang === 'ar' ? (
+                  <>
+                    اسأل <span className="ltr-isolate">404 Found AI</span>
+                  </>
+                ) : (
+                  'Ask 404 Found AI'
+                )}
+              </span>
+            </button>
 
             <button
               type="button"

@@ -11,8 +11,10 @@ import {
   Sliders,
   Code2,
   AlertOctagon,
+  Bot,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useAssistant } from '../context/AssistantContext';
 import { SimulatedTerminal } from '../components/SimulatedTerminal';
 import { ConceptDiagram } from '../components/ConceptDiagrams';
 import { NotFoundState } from '../components/NotFoundState';
@@ -27,6 +29,7 @@ import { resolveExerciseForOs } from '../engine/osContentResolver';
 export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
   const { lang, navigate, route, learner, osProfile, effectiveShellMode, markLabCompleted, markExerciseCompleted } =
     useAcademy();
+  const { openAssistantDrawer } = useAssistant();
 
   const [selectedExerciseId, setSelectedExerciseId] = useState<string>(() => {
     const queryStr = typeof window !== 'undefined' ? window.location.search : '';
@@ -159,6 +162,33 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="lab-ask-ai-btn"
+            onClick={() => openAssistantDrawer({ mode: 'debug_error' })}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors"
+            style={{
+              backgroundColor: 'var(--color-surface-1)',
+              borderColor: 'var(--color-action-primary)',
+              color: 'var(--color-accent-text)',
+            }}
+          >
+            <Bot className="h-4 w-4 shrink-0" />
+            <span>
+              {lang === 'ar' ? (
+                <>
+                  اسأل <span className="ltr-isolate">404 Found AI</span>
+                </>
+              ) : (
+                'Ask 404 Found AI'
+              )}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           className="inline-flex flex-wrap gap-1 rounded-xl border p-1"
           style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}

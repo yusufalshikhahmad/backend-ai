@@ -31,6 +31,9 @@ jobs:
       - name: Validate curriculum content
         run: npm run content:validate
 
+      - name: Run 404 Found AI offline evaluation harness
+        run: npm run eval:ai:offline
+
       - name: Production build
         run: npm run build
 

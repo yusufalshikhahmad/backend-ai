@@ -1,9 +1,11 @@
 import {
   ALLOWED_BLOCK_TYPES,
+  ALLOWED_COURSE_RELEASE_STATUSES,
   ALLOWED_INTERACTIVE_VIZ_IDS,
   ContentQualityStatus,
   ContentTier,
   Course,
+  CourseReleaseStatus,
   Lesson,
   ProjectBrief,
   QuizQuestion,
@@ -58,6 +60,10 @@ const ALLOWED_TIERS: ReadonlySet<ContentTier> = new Set([
   'enrichment',
   'reference',
 ]);
+
+const ALLOWED_RELEASE_STATUS_SET: ReadonlySet<CourseReleaseStatus> = new Set(
+  ALLOWED_COURSE_RELEASE_STATUSES
+);
 
 function hasBothLanguages(t?: { ar?: string; en?: string }): boolean {
   return Boolean(t && typeof t.ar === 'string' && typeof t.en === 'string' && t.ar.trim() && t.en.trim());
@@ -443,6 +449,45 @@ export function validateContentBundle(bundle: ContentBundle): ContentValidationI
         code: c.code,
         message: `Course ${c.code} missing bilingual title or purpose`,
       });
+    }
+
+    if (c.releaseStatus && !ALLOWED_RELEASE_STATUS_SET.has(c.releaseStatus)) {
+      issues.push({
+        severity: 'error',
+        category: 'schema_version',
+        code: c.code,
+        message: `Course ${c.code} has invalid releaseStatus: ${String(c.releaseStatus)}`,
+      });
+    }
+
+    if (c.releaseStatus === 'published' || c.releaseStatus === 'approved') {
+      if (!c.verifiedSource) {
+        issues.push({
+          severity: 'error',
+          category: 'missing_source',
+          code: c.code,
+          message: `Published/Approved course ${c.code} must have verifiedSource: true`,
+        });
+      }
+      if (!c.primaryLessonSlug || !bundle.lessonsBySlug[c.primaryLessonSlug]) {
+        issues.push({
+          severity: 'error',
+          category: 'invalid_reference',
+          code: c.code,
+          message: `Published/Approved course ${c.code} must define a valid primaryLessonSlug`,
+        });
+      }
+      const hasValidModuleLesson = c.modules.some(
+        (m) => Boolean(m.lessonSlug && bundle.lessonsBySlug[m.lessonSlug])
+      );
+      if (!hasValidModuleLesson) {
+        issues.push({
+          severity: 'error',
+          category: 'invalid_reference',
+          code: c.code,
+          message: `Published/Approved course ${c.code} must include at least one module linked to a valid lessonSlug`,
+        });
+      }
     }
 
     if (c.primaryLessonSlug && !bundle.lessonsBySlug[c.primaryLessonSlug]) {

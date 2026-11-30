@@ -5,15 +5,22 @@ import { hydrateProjectsWithOsVariants } from './aib100WindowsVariants';
 import { M14_CORE_QUESTIONS } from './m14CoreQuestions';
 import { M14_CORE_LESSONS } from './m14CoreLessons';
 import { M14_CORE_PROJECTS } from './m14CoreProjects';
+import { M4_SEM2_LESSONS } from './m4Sem2Lessons';
+import { M4_SEM23_DEEP_LESSONS } from './m4Sem23DeepLessons';
+import { M4_SEM23_QUESTIONS } from './m4Sem23Questions';
+import { M4_SEM23_PROJECTS } from './m4Sem23Projects';
 
 export const QUIZ_QUESTIONS: Record<string, QuizQuestion> = {
   ...AIB100_QUESTIONS,
   ...M14_CORE_QUESTIONS,
+  ...M4_SEM23_QUESTIONS,
 };
 
 export const LESSONS: Record<string, Lesson> = {
   ...AIB100_LESSONS,
   ...M14_CORE_LESSONS,
+  ...M4_SEM2_LESSONS,
+  ...M4_SEM23_DEEP_LESSONS,
 };
 
 const RAW_PROJECTS: ProjectBrief[] = [
@@ -138,6 +145,7 @@ const RAW_PROJECTS: ProjectBrief[] = [
     ],
   },
   ...M14_CORE_PROJECTS,
+  ...M4_SEM23_PROJECTS,
 ];
 
 export const PROJECTS: ProjectBrief[] = hydrateProjectsWithOsVariants(RAW_PROJECTS);

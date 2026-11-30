@@ -10,8 +10,10 @@ import {
   History,
   ChevronDown,
   ChevronUp,
+  Bot,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useAssistant } from '../context/AssistantContext';
 import { QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
 import { QuizCheckpoint } from '../components/QuizCheckpoint';
 import { getDueReviewAttempts } from '../engine/quizGrader';
@@ -20,6 +22,7 @@ import { getAttemptFsrsSnapshot } from '../engine/fsrsEngine';
 
 export const ReviewPage: React.FC = () => {
   const { lang, navigate, learner, loadDemoReviewItems, clearDemoReviewItems, updateReviewConfig } = useAcademy();
+  const { openAssistantDrawer } = useAssistant();
   const [mode, setMode] = useState<'queue' | 'bank'>('queue');
   const [showSettings, setShowSettings] = useState(false);
 
@@ -54,39 +57,64 @@ export const ReviewPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Mode Tabs: Due Queue vs Sample Question Bank */}
-        <div
-          className="inline-flex rounded-xl border p-1"
-          role="tablist"
-          aria-label={lang === 'ar' ? 'أقسام المراجعة' : 'Review sections'}
-          style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
-        >
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            role="tab"
-            aria-selected={mode === 'queue'}
-            onClick={() => setMode('queue')}
-            className="min-h-[44px] rounded-lg px-4 text-xs font-semibold sm:text-sm"
+            data-testid="review-ask-ai-btn"
+            onClick={() => openAssistantDrawer({ mode: 'socratic_hint', spoilerLock: true })}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors"
             style={{
-              backgroundColor: mode === 'queue' ? 'var(--color-surface-3)' : 'transparent',
-              color: mode === 'queue' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+              backgroundColor: 'var(--color-surface-1)',
+              borderColor: 'var(--color-action-primary)',
+              color: 'var(--color-accent-text)',
             }}
           >
-            {lang === 'ar' ? `المستحقة للمراجعة (${dueIds.length})` : `Due Queue (${dueIds.length})`}
+            <Bot className="h-4 w-4 shrink-0" />
+            <span>
+              {lang === 'ar' ? (
+                <>
+                  تلميح سقراطي (<span className="ltr-isolate">404 Found AI</span>)
+                </>
+              ) : (
+                'Socratic Hint (404 Found AI)'
+              )}
+            </span>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'bank'}
-            onClick={() => setMode('bank')}
-            className="min-h-[44px] rounded-lg px-4 text-xs font-semibold sm:text-sm"
-            style={{
-              backgroundColor: mode === 'bank' ? 'var(--color-surface-3)' : 'transparent',
-              color: mode === 'bank' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
-            }}
+
+          {/* Mode Tabs: Due Queue vs Sample Question Bank */}
+          <div
+            className="inline-flex rounded-xl border p-1"
+            role="tablist"
+            aria-label={lang === 'ar' ? 'أقسام المراجعة' : 'Review sections'}
+            style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border)' }}
           >
-            {lang === 'ar' ? `بنك الأسئلة (${allQuestionIds.length})` : `Sample Bank (${allQuestionIds.length})`}
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'queue'}
+              onClick={() => setMode('queue')}
+              className="min-h-[44px] rounded-lg px-4 text-xs font-semibold sm:text-sm"
+              style={{
+                backgroundColor: mode === 'queue' ? 'var(--color-surface-3)' : 'transparent',
+                color: mode === 'queue' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+              }}
+            >
+              {lang === 'ar' ? `المستحقة للمراجعة (${dueIds.length})` : `Due Queue (${dueIds.length})`}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'bank'}
+              onClick={() => setMode('bank')}
+              className="min-h-[44px] rounded-lg px-4 text-xs font-semibold sm:text-sm"
+              style={{
+                backgroundColor: mode === 'bank' ? 'var(--color-surface-3)' : 'transparent',
+                color: mode === 'bank' ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+              }}
+            >
+              {lang === 'ar' ? `بنك الأسئلة (${allQuestionIds.length})` : `Sample Bank (${allQuestionIds.length})`}
+            </button>
+          </div>
         </div>
       </div>
 

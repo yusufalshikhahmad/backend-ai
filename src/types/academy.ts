@@ -29,6 +29,19 @@ export type LessonMasteryLevel =
   | 'mastered';
 
 export type ContentQualityStatus = 'draft' | 'in_review' | 'approved' | 'published';
+export type CourseReleaseStatus =
+  | 'catalog_only'
+  | 'draft'
+  | 'in_review'
+  | 'approved'
+  | 'published';
+export const ALLOWED_COURSE_RELEASE_STATUSES: readonly CourseReleaseStatus[] = [
+  'catalog_only',
+  'draft',
+  'in_review',
+  'approved',
+  'published',
+];
 export type ContentTier = 'core' | 'practice' | 'enrichment' | 'reference';
 export type EnvironmentScope = 'simulated' | 'host_command_reference' | 'mixed';
 
@@ -64,6 +77,10 @@ export interface Course {
   prerequisitesRequired: string[];
   prerequisitesRecommended: string[];
   verifiedSource: boolean;
+  releaseStatus?: CourseReleaseStatus;
+  credits?: number;
+  estimatedWeeks?: number;
+  pdfReference?: LocalizedText;
   osAdaptive?: boolean;
   modules: CourseModule[];
   primaryLessonSlug?: string;
@@ -504,4 +521,5 @@ export interface CourseEvaluation {
   missingRequiredPrereqs: string[];
   missingRecommendedPrereqs: string[];
   hasPublishedContent: boolean;
+  releaseStatus?: CourseReleaseStatus;
 }

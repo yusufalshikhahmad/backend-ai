@@ -129,10 +129,13 @@ export function evaluateCurriculumGraph(
 
     visiting.delete(code);
 
-    const hasPublishedContent = Boolean(
+    const hasLessonOrLab = Boolean(
       (course.primaryLessonSlug && lessonsBySlug[course.primaryLessonSlug]) ||
         course.modules.some((m) => (m.lessonSlug && lessonsBySlug[m.lessonSlug]) || m.labSlug)
     );
+    const releaseStatus = course.releaseStatus ?? (hasLessonOrLab ? 'published' : 'catalog_only');
+    const hasPublishedContent =
+      releaseStatus !== 'catalog_only' && hasLessonOrLab;
 
     const evidence = evaluateCourseEvidenceStatus(course, state, lessonsBySlug, questionsById);
 
@@ -156,6 +159,7 @@ export function evaluateCurriculumGraph(
       missingRequiredPrereqs,
       missingRecommendedPrereqs,
       hasPublishedContent,
+      releaseStatus,
     };
     memo.set(code, result);
     return result;

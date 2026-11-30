@@ -12,9 +12,10 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/engine/*.test.ts src/state/*.test.ts src/data/*.test.ts",
+    "test": "tsx --test src/engine/*.test.ts src/state/*.test.ts src/data/*.test.ts src/ai/security/*.test.ts src/ai/providers/*.test.ts src/ai/markdown/*.test.ts src/ai/storage/*.test.ts src/ai/retriever/*.test.ts src/ai/eval/*.test.ts",
     "test:e2e": "playwright test",
-    "content:validate": "tsx scripts/validate-content.ts"
+    "content:validate": "tsx scripts/validate-content.ts",
+    "eval:ai:offline": "tsx scripts/eval-assistant.ts"
   },
   "dependencies": {
     "@types/express": "^5.0.6",

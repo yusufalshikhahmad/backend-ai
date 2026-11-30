@@ -10,8 +10,10 @@ import {
   Moon,
   Languages,
   X,
+  Bot,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useAssistant } from '../context/AssistantContext';
 import { COURSES } from '../data/curriculum';
 import { LESSONS } from '../data/lessonsAndProjects';
 import { resolveLessonForOs } from '../engine/osContentResolver';
@@ -42,6 +44,7 @@ export const CommandPalette: React.FC = () => {
     commandPaletteOpen,
     setCommandPaletteOpen,
   } = useAcademy();
+  const { openAssistantDrawer } = useAssistant();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -144,6 +147,26 @@ export const CommandPalette: React.FC = () => {
     // Quick actions
     const actions: PaletteItem[] = [
       {
+        id: 'action-open-ai-drawer',
+        section: 'action',
+        title: lang === 'ar' ? 'اسأل 404 Found AI (الدرج السياقي)' : 'Ask 404 Found AI (Contextual Drawer)',
+        subtitle: lang === 'ar' ? 'افتح المساعد مباشرة مع سياق الصفحة والنظام الحالي' : 'Open assistant with current page & OS context',
+        onSelect: () => {
+          setCommandPaletteOpen(false);
+          openAssistantDrawer();
+        },
+      },
+      {
+        id: 'action-open-ai-workspace',
+        section: 'action',
+        title: lang === 'ar' ? 'مساحة عمل 404 Found AI الكاملة (/assistant)' : 'Open 404 Found AI Workspace (/assistant)',
+        subtitle: lang === 'ar' ? 'المحادثات، مزوّدو BYOK، وخزنة المفاتيح المشفّرة' : 'Chat history, BYOK providers & encrypted vault',
+        onSelect: () => {
+          setCommandPaletteOpen(false);
+          navigate('/assistant');
+        },
+      },
+      {
         id: 'action-switch-os',
         section: 'action',
         title:
@@ -200,7 +223,7 @@ export const CommandPalette: React.FC = () => {
     ];
 
     for (const act of actions) {
-      const hay = `${act.title} ${act.subtitle} os windows linux theme lang`.toLowerCase();
+      const hay = `${act.title} ${act.subtitle} os windows linux theme lang ai assistant 404 found byok gemini`.toLowerCase();
       if (!q || hay.includes(q)) {
         list.push(act);
       }
@@ -214,6 +237,7 @@ export const CommandPalette: React.FC = () => {
     osProfile,
     navigate,
     setCommandPaletteOpen,
+    openAssistantDrawer,
     setOsTrack,
     reopenOsOnboarding,
     toggleLang,
@@ -349,7 +373,9 @@ export const CommandPalette: React.FC = () => {
                               : Moon
                             : item.id === 'action-toggle-lang'
                               ? Languages
-                              : Monitor;
+                              : item.id.startsWith('action-open-ai')
+                                ? Bot
+                                : Monitor;
                   return (
                     <button
                       key={item.id}

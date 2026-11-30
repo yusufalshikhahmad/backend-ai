@@ -14,9 +14,11 @@ import {
   SearchCheck,
   XCircle,
   Loader2,
+  Bot,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { useAuth } from '../context/AuthContext';
+import { useAssistant } from '../context/AssistantContext';
 import { LESSONS, PROJECTS } from '../data/lessonsAndProjects';
 import { NotFoundState } from '../components/NotFoundState';
 import { OsTrackSwitcher } from '../components/OsTrackSwitcher';
@@ -27,6 +29,7 @@ import type { GitHubVerificationReport } from '../engine/githubVerifier';
 export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug }) => {
   const { lang, navigate, learner, osProfile, updateProjectProgress } = useAcademy();
   const { getIdToken, projectReports, cacheProjectReport } = useAuth();
+  const { openAssistantDrawer } = useAssistant();
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
 
   const rawProject = selectedSlug ? PROJECTS.find((p) => p.slug === selectedSlug) : undefined;
@@ -204,7 +207,31 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
               )}
             </div>
 
-            {project.courseCode === 'AIB-100' && <OsTrackSwitcher compact />}
+            <div className="flex flex-wrap items-center gap-2">
+              {project.courseCode === 'AIB-100' && <OsTrackSwitcher compact />}
+              <button
+                type="button"
+                data-testid="project-ask-ai-btn"
+                onClick={() => openAssistantDrawer({ mode: 'project_coach' })}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor: 'var(--color-action-primary)',
+                  color: 'var(--color-accent-text)',
+                }}
+              >
+                <Bot className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {lang === 'ar' ? (
+                    <>
+                      مدرب المشروع (<span className="ltr-isolate">404 Found AI</span>)
+                    </>
+                  ) : (
+                    'Project Coach (404 Found AI)'
+                  )}
+                </span>
+              </button>
+            </div>
           </div>
 
           <h1 className="mt-4 text-2xl font-bold" style={{ color: 'var(--color-text-primary)' }}>

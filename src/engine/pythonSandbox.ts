@@ -271,6 +271,163 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
       },
     ],
   },
+  {
+    id: 'py-aib301-retry-backoff',
+    courseCode: 'AIB-301',
+    title: {
+      ar: 'حارس إعادة المحاولة المحدودة (FastAPI Backoff)',
+      en: 'Bounded Exponential Backoff Guard (FastAPI)',
+    },
+    objective: {
+      ar: 'اكتب دالة compute_retry_delay(status_code, attempt, max_delay=8.0) تعيد None لأخطاء العميل (مثل 400/401) وتعيد min(0.5 * (2 ** attempt), max_delay) لأخطاء 503 أو 429 فقط.',
+      en: 'Implement compute_retry_delay(status_code, attempt, max_delay=8.0) returning None for non-retryable 400/401 errors and min(0.5 * (2 ** attempt), max_delay) for 503/429.',
+    },
+    starterCode: `def compute_retry_delay(status_code: int, attempt: int, max_delay: float = 8.0) -> float | None:
+    if status_code not in (429, 503):
+        return None
+    delay = 0.5 * (2 ** attempt)
+    return min(delay, max_delay)
+
+print("503 attempt 0:", compute_retry_delay(503, 0))
+print("503 attempt 5:", compute_retry_delay(503, 5))
+print("400 attempt 0:", compute_retry_delay(400, 0))
+`,
+    referenceSolution: `def compute_retry_delay(status_code: int, attempt: int, max_delay: float = 8.0) -> float | None:
+    if status_code not in (429, 503):
+        return None
+    return min(0.5 * (2 ** attempt), max_delay)
+`,
+    osPathNote: {
+      linux: {
+        ar: 'في خدمة FastAPI على Linux نستخدم هذه السياسة مع `await asyncio.sleep(delay)` حتى لا يُحجب Event Loop.',
+        en: 'In FastAPI on Linux, pair this policy with `await asyncio.sleep(delay)` so the event loop never blocks.',
+      },
+      windows: {
+        ar: 'نفس سياسة Backoff تعمل بـ `asyncio.sleep(delay)` على Windows PowerShell و WSL2 دون أي فرق في السلوك.',
+        en: 'The same `asyncio.sleep(delay)` backoff policy runs identically on Windows PowerShell and WSL2.',
+      },
+    },
+    hints: [
+      {
+        ar: 'افحص أولاً: إذا لم يكن `status_code` في `(429, 503)` أعد `None` فوراً (لا تُعِد محاولة خطأ 400!).',
+        en: 'First check: if `status_code not in (429, 503)`, return `None` immediately (never retry 400!).',
+      },
+      {
+        ar: 'احسب التأخير الأسي بـ `0.5 * (2 ** attempt)`.',
+        en: 'Compute exponential delay as `0.5 * (2 ** attempt)`.',
+      },
+      {
+        ar: 'ضع سقفاً أقصى للتأخير باستخدام `min(delay, max_delay)`.',
+        en: 'Cap the maximum delay with `min(delay, max_delay)`.',
+      },
+    ],
+    tests: [
+      {
+        id: 't1-503-backoff',
+        name: { ar: 'حساب التأخير الأسي لخطأ 503 مع سقف max_delay', en: 'Computes capped exponential delay for 503' },
+        failureHint: { ar: 'تأكد من استخدام `min(0.5 * (2 ** attempt), max_delay)`.', en: 'Use `min(0.5 * (2 ** attempt), max_delay)`.' },
+        pythonAssertion: `assert compute_retry_delay(503, 0) == 0.5 and compute_retry_delay(503, 5, 8.0) == 8.0`,
+      },
+      {
+        id: 't2-no-retry-400',
+        name: { ar: 'عدم إعادة محاولة خطأ التحقق 400 (إرجاع None)', en: 'Returns None for non-retryable 400 client error' },
+        failureHint: { ar: 'أعد `None` عندما لا يكون الرمز 429 أو 503.', en: 'Return `None` whenever status_code is not 429 or 503.' },
+        pythonAssertion: `assert compute_retry_delay(400, 0) is None`,
+      },
+      {
+        id: 't3-hidden-429',
+        name: { ar: 'اختبار مخفي: دعم 429 Rate Limit ورفض 401', en: 'Hidden test: retries 429 rate limits and skips 401' },
+        hidden: true,
+        failureHint: { ar: 'اسمح بإعادة المحاولة لـ 429 و 503 فقط.', en: 'Retry only 429 and 503; return None for 401.' },
+        pythonAssertion: `assert compute_retry_delay(429, 2) == 2.0 and compute_retry_delay(401, 0) is None`,
+      },
+    ],
+  },
+  {
+    id: 'py-aib302-chunker',
+    courseCode: 'AIB-302',
+    title: {
+      ar: 'مقطّع مستندات RAG المتداخل (Sliding-Window Chunker)',
+      en: 'Overlapping RAG Document Chunker (Sliding Window)',
+    },
+    objective: {
+      ar: 'اكتب دالة chunk_text(text, chunk_size, overlap) تقسّم النص إلى مقاطع متداخلة وترفع ValueError إذا كان overlap >= chunk_size أو chunk_size <= 0.',
+      en: 'Implement chunk_text(text, chunk_size, overlap) splitting text with overlap and raising ValueError if overlap >= chunk_size or chunk_size <= 0.',
+    },
+    starterCode: `def chunk_text(text: str, chunk_size: int, overlap: int) -> list[str]:
+    if chunk_size <= 0 or overlap < 0 or overlap >= chunk_size:
+        raise ValueError("Invalid chunk_size or overlap")
+    if not text:
+        return []
+    step = chunk_size - overlap
+    chunks = []
+    for start in range(0, len(text), step):
+        chunks.append(text[start : start + chunk_size])
+        if start + chunk_size >= len(text):
+            break
+    return chunks
+
+print(chunk_text("ABCDEFGHIJ", 4, 1))
+`,
+    referenceSolution: `def chunk_text(text: str, chunk_size: int, overlap: int) -> list[str]:
+    if chunk_size <= 0 or overlap < 0 or overlap >= chunk_size:
+        raise ValueError("Invalid chunk_size or overlap")
+    if not text:
+        return []
+    step = chunk_size - overlap
+    chunks = []
+    for start in range(0, len(text), step):
+        chunks.append(text[start : start + chunk_size])
+        if start + chunk_size >= len(text):
+            break
+    return chunks
+`,
+    osPathNote: {
+      linux: {
+        ar: 'قبل فهرسة المستندات في pgvector على Linux، نحتفظ برقم المقطع `chunk_index` لكل جزء من القائمة لإرجاع استشهادات دقيقة.',
+        en: 'Before indexing into pgvector on Linux, attach `chunk_index` to each slice for verifiable RAG citations.',
+      },
+      windows: {
+        ar: 'احرص على توحيد فواصل الأسطر (`\\r\\n` → `\\n`) عند قراءة ملفات نصية على Windows قبل التقطيع للحفاظ على تطابق أرقام الإزاحة.',
+        en: 'Normalize CRLF (`\\r\\n` → `\\n`) on Windows before chunking so character offsets stay consistent with Linux CI.',
+      },
+    },
+    hints: [
+      {
+        ar: 'تحقق أولاً من `chunk_size <= 0 or overlap < 0 or overlap >= chunk_size` وارفع `ValueError` لمنع خطوة صفرية أو سالبة.',
+        en: 'Guard `chunk_size <= 0 or overlap < 0 or overlap >= chunk_size` with `ValueError` to prevent zero/negative step loops.',
+      },
+      {
+        ar: 'الخطوة هي `step = chunk_size - overlap`، وأوقف الحلقة بمجرد أن يصل `start + chunk_size >= len(text)`.',
+        en: 'Use `step = chunk_size - overlap` and break once `start + chunk_size >= len(text)`.',
+      },
+      {
+        ar: 'للنص الفارغ `""` أعد قائمة فارغة `[]`.',
+        en: 'Return `[]` when `text` is empty.',
+      },
+    ],
+    tests: [
+      {
+        id: 't1-overlap-split',
+        name: { ar: 'تقطيع نص بطول 10 بحجم 4 وتداخل 1', en: 'Splits 10-char text with chunk_size=4, overlap=1' },
+        failureHint: { ar: 'النتيجة المتوقعة لـ "ABCDEFGHIJ" هي ["ABCD", "DEFG", "GHIJ"].', en: 'Expected `["ABCD", "DEFG", "GHIJ"]` for `"ABCDEFGHIJ"`.' },
+        pythonAssertion: `assert chunk_text("ABCDEFGHIJ", 4, 1) == ["ABCD", "DEFG", "GHIJ"]`,
+      },
+      {
+        id: 't2-invalid-overlap',
+        name: { ar: 'رفض overlap >= chunk_size عبر ValueError', en: 'Rejects overlap >= chunk_size with ValueError' },
+        failureHint: { ar: 'ارفع ValueError عندما يكون التداخل مساوياً أو أكبر من حجم المقطع.', en: 'Raise ValueError when overlap >= chunk_size.' },
+        pythonAssertion: `raised = False\ntry:\n    chunk_text("hello", 4, 4)\nexcept ValueError:\n    raised = True\nassert raised`,
+      },
+      {
+        id: 't3-hidden-empty',
+        name: { ar: 'اختبار مخفي: النص الفارغ يعيد []', en: 'Hidden test: empty string returns []' },
+        hidden: true,
+        failureHint: { ar: 'أعد [] عند تمرير نص فارغ "".', en: 'Return `[]` for empty input `""`.' },
+        pythonAssertion: `assert chunk_text("", 4, 1) == []`,
+      },
+    ],
+  },
 ];
 
 /**
@@ -413,7 +570,7 @@ export function runDeterministicPythonChallenge(
       },
     ];
     stdout = t1Pass ? '/app/services/rag-api/model.yaml' : '';
-  } else {
+  } else if (challenge.id === 'py-aib110-cosine') {
     const hasDef = /def\s+cosine_similarity\s*\(/.test(cleanCode);
     const hasDot = /zip\s*\(\s*a\s*,\s*b\s*\)/.test(cleanCode) || /range\s*\(\s*len\s*\(\s*a/.test(cleanCode);
     const hasSqrt = /sqrt\s*\(/.test(cleanCode) || /\*\*\s*0\.5/.test(cleanCode);
@@ -451,6 +608,83 @@ export function runDeterministicPythonChallenge(
       },
     ];
     stdout = t1Pass ? 'Identical: 1.0\nOrthogonal: 0.0' : '';
+  } else if (challenge.id === 'py-aib301-retry-backoff') {
+    const hasDef = /def\s+compute_retry_delay\s*\(/.test(cleanCode);
+    const has503 = /503/.test(cleanCode);
+    const has429 = /429/.test(cleanCode);
+    const hasNone = /return\s+None/.test(cleanCode);
+    const hasExp = /2\s*\*\*\s*attempt/.test(cleanCode) || /pow\s*\(\s*2\s*,\s*attempt/.test(cleanCode);
+    const hasMin = /\bmin\s*\(/.test(cleanCode);
+
+    const t1Pass = hasDef && has503 && hasExp && hasMin;
+    const t2Pass = hasDef && hasNone;
+    const t3Pass = t1Pass && has429 && hasNone;
+
+    testResults = [
+      {
+        id: challenge.tests[0].id,
+        name: challenge.tests[0].name,
+        hidden: false,
+        passed: t1Pass,
+        message: t1Pass ? 'Passed (0.5 -> 8.0 capped)' : 'AssertionError: compute capped min(0.5 * (2 ** attempt), max_delay)',
+        failureHint: challenge.tests[0].failureHint,
+      },
+      {
+        id: challenge.tests[1].id,
+        name: challenge.tests[1].name,
+        hidden: false,
+        passed: t2Pass,
+        message: t2Pass ? 'Passed (None for 400)' : 'AssertionError: return None for non-retryable 400 errors',
+        failureHint: challenge.tests[1].failureHint,
+      },
+      {
+        id: challenge.tests[2].id,
+        name: challenge.tests[2].name,
+        hidden: true,
+        passed: t3Pass,
+        message: t3Pass ? 'Passed (2.0 for 429, None for 401)' : 'AssertionError: allow retries only for 429 and 503',
+        failureHint: challenge.tests[2].failureHint,
+      },
+    ];
+    stdout = t1Pass && t2Pass ? '503 attempt 0: 0.5\n503 attempt 5: 8.0\n400 attempt 0: None' : '';
+  } else {
+    const hasDef = /def\s+chunk_text\s*\(/.test(cleanCode);
+    const hasStep = /chunk_size\s*-\s*overlap/.test(cleanCode);
+    const hasGuard = /overlap\s*>=\s*chunk_size/.test(cleanCode) && /raise\s+ValueError/.test(cleanCode);
+    const hasEmpty = /if\s+not\s+text/.test(cleanCode) && /return\s+\[\]/.test(cleanCode);
+    const hasSlice = /text\s*\[\s*\w+\s*:\s*\w+\s*\+\s*chunk_size\s*\]/.test(cleanCode);
+
+    const t1Pass = hasDef && hasStep && hasSlice;
+    const t2Pass = hasDef && hasGuard;
+    const t3Pass = t1Pass && hasEmpty;
+
+    testResults = [
+      {
+        id: challenge.tests[0].id,
+        name: challenge.tests[0].name,
+        hidden: false,
+        passed: t1Pass,
+        message: t1Pass ? "Passed (['ABCD', 'DEFG', 'GHIJ'])" : 'AssertionError: slice text with step = chunk_size - overlap',
+        failureHint: challenge.tests[0].failureHint,
+      },
+      {
+        id: challenge.tests[1].id,
+        name: challenge.tests[1].name,
+        hidden: false,
+        passed: t2Pass,
+        message: t2Pass ? 'Passed (ValueError raised for overlap >= chunk_size)' : 'AssertionError: raise ValueError when overlap >= chunk_size',
+        failureHint: challenge.tests[1].failureHint,
+      },
+      {
+        id: challenge.tests[2].id,
+        name: challenge.tests[2].name,
+        hidden: true,
+        passed: t3Pass,
+        message: t3Pass ? 'Passed ([] for empty text)' : 'AssertionError: return [] when text is empty',
+        failureHint: challenge.tests[2].failureHint,
+      },
+    ];
+    stdout = t1Pass ? "['ABCD', 'DEFG', 'GHIJ']" : '';
   }
 
   return {

@@ -2,124 +2,18 @@ import { Lesson, QuizQuestion, ProjectBrief } from '../types/academy';
 import { AIB100_QUESTIONS } from './aib100Questions';
 import { AIB100_LESSONS } from './aib100Lessons';
 import { hydrateProjectsWithOsVariants } from './aib100WindowsVariants';
+import { M14_CORE_QUESTIONS } from './m14CoreQuestions';
+import { M14_CORE_LESSONS } from './m14CoreLessons';
+import { M14_CORE_PROJECTS } from './m14CoreProjects';
 
 export const QUIZ_QUESTIONS: Record<string, QuizQuestion> = {
   ...AIB100_QUESTIONS,
-  'q-aib302-rag-grounding': {
-    id: 'q-aib302-rag-grounding',
-    lessonId: 'aib-302-rag-foundations',
-    courseCode: 'AIB-302',
-    qualityStatus: 'draft',
-    type: 'short_answer',
-    assessmentMode: 'self_rubric',
-    difficulty: 'architectural',
-    skillTags: ['rag-architecture', 'chunking', 'grounding'],
-    sourceRef: 'AIB-302 • Module 1 (Draft)',
-    references: [
-      {
-        title: { ar: 'توثيق pgvector للبحث المتجهي', en: 'pgvector Vector Similarity Search Docs' },
-        url: 'https://github.com/pgvector/pgvector',
-        publisher: 'pgvector',
-      },
-    ],
-    prompt: {
-      ar: 'لماذا نستخدم التقطيع المتداخل (Chunk Overlap) في أنظمة RAG بدلاً من تقطيع المستندات عند حد صارم بدون تداخل؟ اكتب إجابة مختصرة ثم قارنها بمعيار التقييم.',
-      en: 'Why do RAG pipelines use Chunk Overlap instead of hard, non-overlapping splits? Write a short explanation and evaluate against the rubric.',
-    },
-    rubricChecklist: [
-      { ar: 'ذكرت أن التقطيع الصارم قد يقطع جملة أو فكرة مترابطة في المنتصف.', en: 'Mentioned that hard boundaries can split a sentence or coherent concept in half.' },
-      { ar: 'أوضحت أن التداخل يحفظ السياق عبر حدود المقاطع لتحسين دقة الاسترجاع.', en: 'Explained that overlap preserves context across boundaries to improve retrieval relevance.' },
-      { ar: 'أشرت إلى الموازنة: زيادة التداخل ترفع حجم التخزين والتكلفة.', en: 'Noted the tradeoff: excessive overlap increases index size and token/storage cost.' },
-    ],
-    hints: [
-      {
-        ar: 'تخيّل سؤالاً يعتمد جوابه على نهاية الفقرة الأولى وبداية الفقرة الثانية.',
-        en: 'Imagine a query whose answer spans the end of chunk 1 and the start of chunk 2.',
-      },
-      {
-        ar: 'فكّر في أثر فقدان الجملة المقطوعة على جودة المتجهات (Embeddings).',
-        en: 'Consider how split sentences degrade embedding semantic accuracy.',
-      },
-      {
-        ar: 'اذكر الموازنة: التداخل يحسن السياق لكن زيادته المفرطة ترفع التخزين وتكلفة التوكنز.',
-        en: 'Include the tradeoff: overlap preserves boundary context, while too much inflates storage and token budgets.',
-      },
-    ],
-    explanation: {
-      ar: 'التداخل (عادة 10%–20% من حجم المقطع) يمنع فقدان السياق عند حدود المقاطع، لكن المبالغة فيه تضاعف حجم المتجهات المخزنة وتكرر السياق داخل نافذة LLM.',
-      en: 'Overlap (typically 10%–20% of chunk size) prevents boundary context loss, while excessive overlap bloats vector storage and duplicates prompt tokens.',
-    },
-    misconceptionNote: {
-      ar: 'الظن بأن التداخل الأكبر أفضل دائماً غير صحيح؛ التكرار الزائد يستهلك نافذة السياق وقد يضعف تنوع النتائج المسترجعة (Top-K).',
-      en: 'Assuming more overlap is always better is wrong; heavy duplication wastes context budget and reduces Top-K retrieval diversity.',
-    },
-  },
+  ...M14_CORE_QUESTIONS,
 };
 
 export const LESSONS: Record<string, Lesson> = {
   ...AIB100_LESSONS,
-  'aib-302-rag-foundations': {
-    schemaVersion: 2,
-    id: 'aib-302-l1',
-    slug: 'aib-302-rag-foundations',
-    courseCode: 'AIB-302',
-    courseSlug: 'llm-applications-rag',
-    qualityStatus: 'draft',
-    tier: 'core',
-    environmentScope: 'simulated',
-    title: {
-      ar: 'معمارية RAG: التقطيع، الاسترجاع، والإسناد المرجعي',
-      en: 'RAG Architecture: Chunking, Retrieval & Grounded Citations',
-    },
-    subtitle: {
-      ar: 'كيف تربط النماذج اللغوية بوثائقك الخاصة وتقلل الهلوسة عبر الاسترجاع الدلالي واللفظي',
-      en: 'Ground LLM responses in your private corpus and reduce hallucinations with measurable retrieval',
-    },
-    estimatedMinutes: 20,
-    verifiedSource: false,
-    sourceRef: {
-      ar: 'AIB-302 — مسودة تصميمية (معاينة أولية قبيل مرحلة توسيع الفصل الثالث)',
-      en: 'AIB-302 — Design draft preview',
-    },
-    references: [
-      {
-        title: { ar: 'توثيق pgvector الرسمي', en: 'pgvector Official Documentation' },
-        url: 'https://github.com/pgvector/pgvector',
-        publisher: 'pgvector',
-      },
-    ],
-    nextLabSlug: 'rag-playground',
-    blocks: [
-      {
-        id: 'r1-outcome',
-        type: 'outcome',
-        tier: 'core',
-        title: { ar: 'مخرجات التعلم المستهدفة', en: 'Learning Outcomes' },
-        items: [
-          { ar: 'فهم المراحل الثلاث لخط أنابيب RAG: الفهرسة، الاسترجاع، والتوليد المسند.', en: 'Understand the 3 RAG stages: indexing, retrieval, and grounded generation.' },
-          { ar: 'تقدير أثر حجم المقطع (Chunk Size) والتداخل (Overlap) على جودة الإجابة.', en: 'Evaluate how chunk size and overlap affect retrieval quality and token cost.' },
-        ],
-      },
-      {
-        id: 'r2-diagram',
-        type: 'diagram',
-        tier: 'core',
-        diagramId: 'rag-flow',
-        title: { ar: 'مخطط خط أنابيب RAG التوضيحي', en: 'Illustrative RAG Pipeline Diagram' },
-        body: {
-          ar: 'تتحول الوثائق إلى مقاطع ثم متجهات في الفهرس. عند سؤال المستخدم، نسترجع أعلى K مقاطع صلة ونمررها للنموذج مع إجباره على الإسناد.',
-          en: 'Documents are chunked and indexed. On query, top-K relevant passages are retrieved and passed as grounded context with citations.',
-        },
-      },
-      {
-        id: 'r3-quiz',
-        type: 'quiz',
-        tier: 'core',
-        title: { ar: 'نقطة التحقق (تقييم ذاتي بالمعيار)', en: 'Checkpoint (Rubric Self-Check)' },
-        quizQuestionId: 'q-aib302-rag-grounding',
-      },
-    ],
-  },
+  ...M14_CORE_LESSONS,
 };
 
 const RAW_PROJECTS: ProjectBrief[] = [
@@ -243,39 +137,7 @@ const RAW_PROJECTS: ProjectBrief[] = [
       { ar: 'كيف تتأكد أنك لم ترفع أي مفتاح سري بالخطأ قبل دفع الكود إلى GitHub؟', en: 'How do you verify no secrets are staged before pushing to GitHub?' },
     ],
   },
-  {
-    id: 'proj-aib302-rag-eval',
-    slug: 'grounded-rag-service',
-    courseCode: 'AIB-302',
-    qualityStatus: 'draft',
-    title: {
-      ar: 'خدمة RAG موثّقة المصادر مع تقييم الاسترجاع',
-      en: 'Citation-Grounded RAG Service with Retrieval Eval',
-    },
-    summary: {
-      ar: 'بناء واجهة FastAPI تجيب عن أسئلة الوثائق التقنية مع إرجاع أرقام المقاطع المصدرية وقياس دقة الاسترجاع.',
-      en: 'Build a FastAPI service answering technical docs queries with explicit chunk citations and retrieval evaluation.',
-    },
-    verifiedSource: false,
-    prerequisites: ['AIB-301', 'AIB-302'],
-    milestones: [
-      {
-        id: 'ms-rag-1',
-        title: { ar: '١. خط التقطيع والفهرسة', en: '1. Chunking & Indexing Pipeline' },
-        description: {
-          ar: 'تحديد حجم المقطع والتداخل وتخزين البيانات الوصفية لكل مصدر.',
-          en: 'Configure chunk size, overlap, and metadata preservation per source.',
-        },
-        deliverables: [
-          { ar: 'تجربة إعدادات مختلفة في مختبر RAG Playground.', en: 'Test chunking tradeoffs in the RAG Playground lab.' },
-        ],
-      },
-    ],
-    rubric: [
-      { ar: 'عدم توليد إجابة عند غياب أدلة كافية في المقاطع المسترجعة.', en: 'Refusal / fallback when retrieved context lacks evidence.' },
-      { ar: 'إرفاق معرف المصدر ورقم المقطع مع كل ادعاء.', en: 'Source ID and chunk index attached to every claim.' },
-    ],
-  },
+  ...M14_CORE_PROJECTS,
 ];
 
 export const PROJECTS: ProjectBrief[] = hydrateProjectsWithOsVariants(RAW_PROJECTS);

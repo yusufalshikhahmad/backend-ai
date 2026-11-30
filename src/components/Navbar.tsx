@@ -13,8 +13,11 @@ import {
   X,
   Search,
   Monitor,
+  LogIn,
+  UserCheck,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useAuth } from '../context/AuthContext';
 
 export const Navbar: React.FC = () => {
   const {
@@ -28,6 +31,7 @@ export const Navbar: React.FC = () => {
     route,
     navigate,
   } = useAcademy();
+  const { user, authLoading, signInWithGoogle } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -246,6 +250,59 @@ export const Navbar: React.FC = () => {
             <Settings className="h-4 w-4" />
           </button>
 
+          {!authLoading &&
+            (user ? (
+              <button
+                type="button"
+                data-testid="navbar-account-btn"
+                onClick={() => handleNav('/profile')}
+                aria-label={
+                  lang === 'ar'
+                    ? `حسابك: ${user.displayName || user.email || 'متعلم'}`
+                    : `Account: ${user.displayName || user.email || 'Learner'}`
+                }
+                title={user.displayName || user.email || ''}
+                className="hidden min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors sm:inline-flex"
+                style={{
+                  backgroundColor: 'var(--color-surface-1)',
+                  borderColor: 'var(--color-success)',
+                  color: 'var(--color-text-primary)',
+                }}
+              >
+                {user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="h-5 w-5 rounded-full object-cover"
+                  />
+                ) : (
+                  <UserCheck className="h-4 w-4" style={{ color: 'var(--color-success)' }} />
+                )}
+                <span className="hidden max-w-[96px] truncate xl:inline">
+                  {user.displayName?.split(' ')[0] || (lang === 'ar' ? 'حسابي' : 'Account')}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-testid="navbar-signin-btn"
+                onClick={() => void signInWithGoogle()}
+                aria-label={lang === 'ar' ? 'تسجيل الدخول عبر Google للمزامنة' : 'Sign in with Google to sync'}
+                className="hidden min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors sm:inline-flex"
+                style={{
+                  backgroundColor: 'var(--color-surface-1)',
+                  borderColor: 'var(--color-border-strong)',
+                  color: 'var(--color-accent-text)',
+                }}
+              >
+                <LogIn className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden whitespace-nowrap xl:inline">
+                  {lang === 'ar' ? 'دخول' : 'Sign in'}
+                </span>
+              </button>
+            ))}
+
           <button
             ref={menuButtonRef}
             type="button"
@@ -342,6 +399,32 @@ export const Navbar: React.FC = () => {
               <Settings className="h-4 w-4 shrink-0" />
               <span>{lang === 'ar' ? 'الإعدادات وسهولة الوصول' : 'Settings & Accessibility'}</span>
             </button>
+
+            {!authLoading &&
+              (user ? (
+                <button
+                  type="button"
+                  onClick={() => handleNav('/profile')}
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-sm font-semibold"
+                  style={{ color: 'var(--color-success)' }}
+                >
+                  <UserCheck className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{user.displayName || user.email}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    void signInWithGoogle();
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-sm font-semibold"
+                  style={{ color: 'var(--color-accent-text)' }}
+                >
+                  <LogIn className="h-4 w-4 shrink-0" />
+                  <span>{lang === 'ar' ? 'تسجيل الدخول عبر Google للمزامنة' : 'Sign in with Google to Sync'}</span>
+                </button>
+              ))}
           </nav>
         </div>
       )}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { AcademyProvider, useAcademy } from './context/AcademyContext';
+import { AuthProvider } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { NotFoundState } from './components/NotFoundState';
@@ -126,8 +127,8 @@ const AppRouter: React.FC = () => {
             </button>
             <span>
               {lang === 'ar'
-                ? 'محاكي الطرفية والتقدّم يعملان محلياً في المتصفح بأمان'
-                : 'Terminal sandbox & progress run safely in-browser'}
+                ? 'محاكي الطرفية يعمل محلياً بأمان مع مزامنة سحابية اختيارية'
+                : 'Terminal sandbox runs safely in-browser with optional cloud sync'}
             </span>
           </div>
         </div>
@@ -139,7 +140,9 @@ const AppRouter: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <AcademyProvider>
-      <AppRouter />
+      <AuthProvider>
+        <AppRouter />
+      </AuthProvider>
     </AcademyProvider>
   );
 };

@@ -7,8 +7,8 @@ import {
 } from './pythonSandbox';
 
 describe('Tier-1 Browser Python Sandbox engine', () => {
-  it('passes all visible and hidden tests for all 3 challenge reference solutions', () => {
-    assert.equal(PYTHON_CHALLENGES.length, 3);
+  it('passes all visible and hidden tests for all 5 challenge reference solutions', () => {
+    assert.equal(PYTHON_CHALLENGES.length, 5);
     for (const challenge of PYTHON_CHALLENGES) {
       const result = runDeterministicPythonChallenge(challenge.id, challenge.referenceSolution);
       assert.equal(result.allPassed, true, `Expected ${challenge.id} reference solution to pass: ${result.error ?? ''}`);

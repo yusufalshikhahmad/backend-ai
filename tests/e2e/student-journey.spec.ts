@@ -136,7 +136,7 @@ test.describe('Full Student Journey & State Integrity', () => {
 
     // 12. Profile & Full Delete Local Data verification
     await page.goto('/profile');
-    await expect(page.getByText(/Local Privacy & Storage Disclosure/i)).toBeVisible();
+    await expect(page.getByText(/Privacy & Data Ownership/i)).toBeVisible();
     await page.getByRole('button', { name: 'Delete All Local Data & Preferences' }).click();
     await page.getByRole('button', { name: 'Confirm Full Delete' }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');

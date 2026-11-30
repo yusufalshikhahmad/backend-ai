@@ -10,21 +10,31 @@ import {
   ShieldCheck,
   Target,
   HelpCircle,
+  ExternalLink,
+  SearchCheck,
+  XCircle,
+  Loader2,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useAuth } from '../context/AuthContext';
 import { LESSONS, PROJECTS } from '../data/lessonsAndProjects';
 import { NotFoundState } from '../components/NotFoundState';
 import { OsTrackSwitcher } from '../components/OsTrackSwitcher';
 import { evaluateProjectReadiness } from '../engine/projectEvidence';
 import { resolveProjectForOs } from '../engine/osContentResolver';
+import type { GitHubVerificationReport } from '../engine/githubVerifier';
 
 export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug }) => {
   const { lang, navigate, learner, osProfile, updateProjectProgress } = useAcademy();
+  const { getIdToken, projectReports, cacheProjectReport } = useAuth();
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
 
   const rawProject = selectedSlug ? PROJECTS.find((p) => p.slug === selectedSlug) : undefined;
   const project = rawProject ? resolveProjectForOs(rawProject, osProfile) : undefined;
   const [savedMode, setSavedMode] = useState<'none' | 'draft' | 'evidence_ready'>('none');
+  const [verifyingRepo, setVerifyingRepo] = useState(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [localReport, setLocalReport] = useState<GitHubVerificationReport | null>(null);
 
   if (selectedSlug && (!project || !rawProject)) {
     return (
@@ -85,6 +95,56 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
         submittedAt: readiness.isEvidenceReady ? Date.now() : undefined,
       }));
       setSavedMode(readiness.isEvidenceReady ? 'evidence_ready' : 'draft');
+    };
+
+    const activeReport =
+      localReport ?? (projectReports[project.slug] as GitHubVerificationReport | undefined) ?? null;
+
+    const handleVerifyGitHubRepo = async () => {
+      setVerifyError(null);
+      setVerifyingRepo(true);
+      try {
+        const token = await getIdToken();
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+
+        const res = await fetch('/api/v1/projects/verify-github', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            repoUrl: progress.artifactUrl,
+            projectSlug: project.slug,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          report?: GitHubVerificationReport;
+          message?: { ar: string; en: string };
+          error?: string;
+        };
+
+        if (!res.ok || !data.ok || !data.report) {
+          setLocalReport(null);
+          setVerifyError(
+            data.message?.[lang] ??
+              (lang === 'ar'
+                ? 'تعذّر فحص المستودع. تأكد أن الرابط عام ويبدأ بـ https://github.com/'
+                : 'Could not verify repository. Ensure it is a public https://github.com/ URL.')
+          );
+          return;
+        }
+
+        setLocalReport(data.report);
+        cacheProjectReport(project.slug, data.report);
+      } catch {
+        setVerifyError(
+          lang === 'ar'
+            ? 'تعذّر الاتصال بخدمة التحقق من المستودعات حالياً.'
+            : 'Unable to reach repository verification service right now.'
+        );
+      } finally {
+        setVerifyingRepo(false);
+      }
     };
 
     return (
@@ -401,32 +461,196 @@ export const ProjectsPage: React.FC<{ selectedSlug?: string }> = ({ selectedSlug
             </div>
           )}
 
-          {/* Local Prototype Submission */}
-          <div className="mt-6 space-y-3 border-t pt-5" style={{ borderColor: 'var(--color-border)' }}>
-            <h2 className="text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
-              {lang === 'ar' ? 'توثيق التسليم (حفظ محلي تجريبي فقط)' : 'Local Prototype Submission (Browser Storage Only)'}
-            </h2>
+          {/* Submission & Automated GitHub Rubric Verifier */}
+          <div className="mt-6 space-y-4 border-t pt-5" style={{ borderColor: 'var(--color-border)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                {lang === 'ar' ? 'توثيق التسليم والفحص الآلي لمستودع GitHub' : 'Project Submission & Automated GitHub Rubric Verifier'}
+              </h2>
+              <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                {lang === 'ar'
+                  ? 'فحص بنيوي وأمني ساكن (بدون تنفيذ شيفرة)'
+                  : 'Static structure & hygiene scan (zero code execution)'}
+              </span>
+            </div>
             <div>
               <label htmlFor="project-artifact-url" className="mb-1 block text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {lang === 'ar' ? 'رابط المستودع أو المستند (يجب أن يبدأ بـ https:// أو http://)' : 'Repository or artifact URL (must start with https:// or http://)'}
+                {lang === 'ar'
+                  ? 'رابط المستودع أو المستند (مستودع GitHub عام: https://github.com/owner/repo)'
+                  : 'Repository or artifact URL (public GitHub: https://github.com/owner/repo)'}
               </label>
-              <input
-                id="project-artifact-url"
-                type="url"
-                value={progress.artifactUrl}
-                onChange={(e) => {
-                  setSavedMode('none');
-                  updateProjectProgress(project.slug, (prev) => ({
-                    ...prev,
-                    artifactUrl: e.target.value,
-                    submittedAt: undefined,
-                  }));
-                }}
-                placeholder="https://github.com/username/aib-100-service"
-                className="ltr-isolate w-full rounded-xl border px-3.5 py-2.5 font-mono text-xs sm:text-sm"
-                style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
-              />
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="project-artifact-url"
+                  type="url"
+                  value={progress.artifactUrl}
+                  onChange={(e) => {
+                    setSavedMode('none');
+                    setVerifyError(null);
+                    updateProjectProgress(project.slug, (prev) => ({
+                      ...prev,
+                      artifactUrl: e.target.value,
+                      submittedAt: undefined,
+                    }));
+                  }}
+                  placeholder="https://github.com/username/aib-100-service"
+                  className="ltr-isolate flex-1 rounded-xl border px-3.5 py-2.5 font-mono text-xs sm:text-sm"
+                  style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)', color: 'var(--color-text-primary)' }}
+                />
+                <button
+                  type="button"
+                  data-testid="verify-github-repo-btn"
+                  disabled={verifyingRepo || !progress.artifactUrl.trim()}
+                  onClick={() => void handleVerifyGitHubRepo()}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-4 text-xs font-bold whitespace-nowrap disabled:opacity-50 sm:text-sm"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border-strong)',
+                    color: 'var(--color-accent-text)',
+                  }}
+                >
+                  {verifyingRepo ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <SearchCheck className="h-4 w-4" />
+                  )}
+                  <span>
+                    {verifyingRepo
+                      ? lang === 'ar'
+                        ? 'جارٍ فحص المستودع...'
+                        : 'Scanning Repo...'
+                      : lang === 'ar'
+                        ? 'فحص المستودع تلقائياً'
+                        : 'Verify GitHub Repo'}
+                  </span>
+                </button>
+              </div>
+              {verifyError && (
+                <p
+                  role="alert"
+                  data-testid="github-verifier-error"
+                  className="mt-2 text-xs font-semibold"
+                  style={{ color: 'var(--color-error)' }}
+                >
+                  {verifyError}
+                </p>
+              )}
             </div>
+
+            {activeReport && (
+              <div
+                data-testid="github-verifier-report"
+                className="rounded-xl border p-4 space-y-3"
+                style={{
+                  backgroundColor: 'var(--color-surface-2)',
+                  borderColor:
+                    activeReport.verdict === 'security_alert'
+                      ? 'var(--color-error)'
+                      : activeReport.verdict === 'pass'
+                        ? 'var(--color-success)'
+                        : 'var(--color-warning)',
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <a
+                        href={activeReport.canonicalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ltr-isolate inline-flex items-center gap-1 font-mono font-bold underline"
+                        style={{ color: 'var(--color-accent-text)' }}
+                      >
+                        <span>{activeReport.owner}/{activeReport.repo}</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                      <span aria-hidden="true" style={{ color: 'var(--color-text-muted)' }}>·</span>
+                      <span className="ltr-isolate font-mono" style={{ color: 'var(--color-text-muted)' }}>
+                        branch: {activeReport.defaultBranch} · {activeReport.totalFilesScanned} files
+                      </span>
+                    </div>
+                    <p
+                      className="mt-1 text-xs font-bold sm:text-sm"
+                      style={{
+                        color:
+                          activeReport.verdict === 'security_alert'
+                            ? 'var(--color-error)'
+                            : activeReport.verdict === 'pass'
+                              ? 'var(--color-success)'
+                              : 'var(--color-warning)',
+                      }}
+                    >
+                      {activeReport.verdict === 'security_alert'
+                        ? lang === 'ar'
+                          ? 'تنبيه أمني حرج: توجد ملفات أسرار مرفوعة في المستودع'
+                          : 'Critical Security Alert: Secret files detected in Git tree'
+                        : activeReport.verdict === 'pass'
+                          ? lang === 'ar'
+                            ? 'اجتياز معايير النظافة الهندسية للمستودع'
+                            : 'Repository Passed Engineering Hygiene Checks'
+                          : lang === 'ar'
+                            ? 'المستودع يحتاج استكمال بعض معايير البنية قبل التسليم'
+                            : 'Repository needs a few structural improvements before submission'}
+                    </p>
+                  </div>
+                  <span
+                    className="ltr-isolate font-mono text-sm font-bold tabular-nums"
+                    style={{ color: 'var(--color-text-primary)' }}
+                  >
+                    {activeReport.passedCount}/{activeReport.totalChecks} ({activeReport.scorePercent}%)
+                  </span>
+                </div>
+
+                <ul className="space-y-2">
+                  {activeReport.checks.map((check) => (
+                    <li
+                      key={check.id}
+                      className="rounded-lg border px-3 py-2.5 text-xs"
+                      style={{
+                        backgroundColor: 'var(--color-surface-1)',
+                        borderColor: 'var(--color-border)',
+                      }}
+                    >
+                      <div className="flex items-start gap-2">
+                        {check.passed ? (
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--color-success)' }} />
+                        ) : (
+                          <XCircle
+                            className="mt-0.5 h-4 w-4 shrink-0"
+                            style={{ color: check.severity === 'critical' ? 'var(--color-error)' : 'var(--color-warning)' }}
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>
+                            {check.label[lang]}
+                          </p>
+                          <p className="mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
+                            {check.detail[lang]}
+                          </p>
+                          {check.evidenceLinks.length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap gap-2">
+                              {check.evidenceLinks.map((ev) => (
+                                <a
+                                  key={ev.path}
+                                  href={ev.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="ltr-isolate inline-flex items-center gap-1 font-mono text-[11px] underline"
+                                  style={{ color: 'var(--color-accent-text)' }}
+                                >
+                                  <span>{ev.path}</span>
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div>
               <label htmlFor="project-reflection-note" className="mb-1 block text-xs" style={{ color: 'var(--color-text-muted)' }}>
                 {lang === 'ar' ? 'ملخص Runbook وملاحظات التنفيذ (15 حرفاً على الأقل)' : 'Runbook summary & troubleshooting notes (at least 15 characters)'}

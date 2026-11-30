@@ -2,19 +2,24 @@
 
 منصة تعليمية عربية/إنجليزية تحول منهج AI Backend Engineering — Python on Linux إلى رحلة تفاعلية ومبنية على المشاريع، بدل تجربة PDF وفيديوهات فقط.
 
-**الحالة:** Prototype 0.6 / M2 (M1.3: Deep AI Systems Simulators, Browser Python Sandbox, Production Incident Triage, FSRS-4.5 & Skill Knowledge Graph)  
-تجمع المنصة الآن بين تجربة **تخصيص نظام التشغيل عند الزيارة الأولى (`Linux Bash & POSIX` مقابل `Windows PowerShell 7 + WSL2 Bridge`)** وتصميم **Precision Engineering Studio** مع **محرك التعلم المتقدم M2 (M1.3)**: 4 محاكيات هندسة AI عميقة (`VRAM & KV-Cache`، فضاء المتجهات + `BM25`، عدسة التقطيع `BPE` والانتباه السببي، وخط `FastAPI Async`)، ومختبر **Python 3.12 داخل المتصفح** (مع تحقق فوري + دعم Web Worker لـ Pyodide وقاطع مهلة `4000ms`)، و**محاكاة أعطال الإنتاج الحية (`02:14 UTC — RAG 503`)**، ومجدول **FSRS-4.5** الشفاف (`S / D / R%`)، و**خريطة المهارات الهندسية**، و**اختبار تحديد المستوى السريع** لفتح `AIB-101`.
+**الحالة:** Prototype 0.7 — M1.4 Core Curriculum Expansion & M1.5 Cloud Sync, Auth & Automated GitHub Repo Verifier  
+تجمع المنصة الآن بين تجربة **تخصيص نظام التشغيل عند الزيارة الأولى (`Linux Bash & POSIX` مقابل `Windows PowerShell 7 + WSL2 Bridge`)**، وتصميم **Precision Engineering Studio**، ومحرك المحاكيات العميقة ومختبر **Python 3.12**، وتوسعة المنهج الأساسية عبر **6 مقررات كاملة (`AIB-100`, `AIB-101`, `AIB-102`, `AIB-110`, `AIB-301`, `AIB-302`)**، بالإضافة إلى **المزامنة السحابية الاختيارية (`Firebase Google Sign-In` + `PostgreSQL Cloud SQL` + `Drizzle ORM`)** و**مدقّق مستودعات GitHub الآلي** بمعايير النظافة الهندسية والأمنية دون تنفيذ شيفرة الطالب.
 
-## Current Verified Inventory (M1.1 + M1.2 + M2/M1.3)
+## Current Verified Inventory (M1.1 – M1.5)
 - **First-Visit OS Onboarding & Dual-Shell Engine (M1.1 + Terminal v2):** Welcome OS selection canvas (`Linux` vs `Windows PowerShell 7 + WSL2 Bridge`), `LearnerState` schema v4 migration, `osContentResolver.ts`, `commandTranslator.ts` (16+ command pairs), and Dual-Shell Virtual Terminal v2 with **`Tab` Autocomplete** and inline **Cross-OS Equivalent** strip.
 - **Precision Engineering Studio UI (M1.2):** 60-30-10 Graphite Dark / Alabaster Light palette, `IBM Plex Sans Arabic` + `Plus Jakarta Sans` + `JetBrains Mono`, Zero-Pill metadata hierarchy, global **`⌘K / Ctrl+K` Command Palette & Live Translator**, Two-Zone Interactive Workbench, and Interactive SVG Curriculum Dependency Graph.
-- **Deep AI Simulators, Python Sandbox & Incident Triage (M2 / M1.3):**
+- **Deep AI Simulators, Python Sandbox & Incident Triage (M1.3 / M2):**
   - 4 interactive engineering simulators (`src/engine/aiSimulatorsMath.ts` + `/lab/ai-simulators`): VRAM & KV-Cache OOM lab, 2D Vector + BM25 Hybrid RAG Space, Bilingual AR/EN BPE & Causal Attention Lens, and FastAPI Async vs Blocking Sync timeline.
-  - Tier-1 Client-Side Browser Python Lab (`/lab/python-sandbox` + `src/engine/pythonSandbox.ts`): 3 AI backend challenges (`AIB-101` Log Triage, `AIB-102` `pathlib` Path Guard, `AIB-110` Cosine Similarity) with visible + hidden tests, OS `pathlib` notes, progressive hints, and optional Pyodide 3.12 Web Worker with `4000ms` infinite-loop kill switch.
+  - Tier-1 Client-Side Browser Python Lab (`/lab/python-sandbox` + `src/engine/pythonSandbox.ts`): 5 AI backend challenges (`AIB-101` Log Triage, `AIB-102` `pathlib` Path Guard, `AIB-110` Cosine Similarity, `AIB-301` Retry Backoff, `AIB-302` RAG Chunker) with visible + hidden tests, OS `pathlib` notes, progressive hints, and optional Pyodide 3.12 Web Worker with `4000ms` infinite-loop kill switch.
   - Production Incident Triage Mode (`/lab/incident-triage` + `src/engine/incidentEngine.ts`): live `02:14 UTC — RAG API 503` investigation with live file inspector, Dual-Shell terminal, root-cause check, `.env` hardening (`600` / ACL), and postmortem logger.
   - **FSRS-4.5 Spaced Repetition (`src/engine/fsrsEngine.ts`), Skill Knowledge Graph (`src/engine/skillGraphEngine.ts`), & Zero-Hint Diagnostic Placement Check (`src/engine/diagnosticEngine.ts`)**: unlocks `AIB-101` (`Tested Out`) at `>= 5/6`.
-- **Accessibility, Privacy & Automated QA:** 69 unit tests (`node:test`), `@axe-core/playwright` WCAG 2.2 AA scans across all routes and M2 studios in AR RTL Dark & EN LTR Light, zero-overflow mobile checks, and Playwright E2E test suites (`npm run test:e2e`).
-- **Next Planned Milestones (`docs/M1/`):** Full multi-course curriculum authoring (`M1.4`), FastAPI/PostgreSQL Backend + Auth + Cloud Sync (`M1.5`), and Grounded Socratic AI Tutor (`M1.6`).
+- **Core Curriculum Expansion (M1.4):** 16 approved bilingual lessons (126 interactive blocks), 37 checkpoints with 3-tier hints and misconception diagnostics, 6 engineering project workspaces (`AIB-100`, `AIB-101`, `AIB-102`, `AIB-110`, `AIB-301`, `AIB-302`), OS-adaptive Windows variants, and embedded interactive simulators directly inside lessons.
+- **Hybrid Cloud Sync, Auth & Automated GitHub Repo Verifier (M1.5):**
+  - Full-stack Express + Vite server (`server.ts`) backed by **Cloud SQL PostgreSQL** + **Drizzle ORM** (`src/db/schema.ts`, `src/db/repository.ts`) and **Firebase Google Sign-In** (`src/lib/firebase.ts`, `src/middleware/auth.ts`).
+  - Local-First Guest Mode + non-destructive union/last-write-wins merge (`src/engine/syncMerge.ts`) on first sign-in (`POST /api/v1/progress/import-local`) + Right-to-Erasure full account deletion (`DELETE /api/v1/account`).
+  - Automated public GitHub Repo Rubric Verifier (`POST /api/v1/projects/verify-github` + `src/engine/githubVerifier.ts`): static tree + `.gitignore` hygiene & `.env` secret-leak inspection with clickable GitHub evidence links and zero code execution.
+- **Accessibility, Privacy & Automated QA:** 80 unit tests (`node:test`), `@axe-core/playwright` WCAG 2.2 AA scans across routes, zero-overflow mobile checks, content schema validator (`npm run content:validate`), and Playwright E2E test suites (`npm run test:e2e`).
+- **Next Planned Milestone (`docs/M1/`):** Grounded Socratic AI Tutor (`M1.6`).
 
 ## Development & Verification Commands
 ```bash

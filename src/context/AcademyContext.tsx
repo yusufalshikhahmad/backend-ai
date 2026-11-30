@@ -67,6 +67,11 @@ interface AcademyContextValue {
   clearDemoReviewItems: () => void;
   resetAllProgress: () => void;
   deleteAllLocalData: () => void;
+  stateRevision: number;
+  hydrateFromCloud: (
+    merged: LearnerState,
+    prefs?: { lang?: Language; theme?: ThemeMode; reducedMotion?: boolean } | null
+  ) => void;
 }
 
 const AcademyContext = createContext<AcademyContextValue | null>(null);
@@ -129,6 +134,7 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return loaded;
   });
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [stateRevision, setStateRevision] = useState(0);
 
   const learnerRef = useRef<LearnerState>(learner);
   learnerRef.current = learner;
@@ -238,7 +244,35 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       saveLearnerState(next);
       return next;
     });
+    setStateRevision((r) => r + 1);
   }, []);
+
+  const hydrateFromCloud = useCallback(
+    (
+      merged: LearnerState,
+      prefs?: { lang?: Language; theme?: ThemeMode; reducedMotion?: boolean } | null
+    ) => {
+      suppressPrefSaveRef.current = false;
+      learnerRef.current = merged;
+      saveLearnerState(merged);
+      setLearner(merged);
+      try {
+        window.localStorage.setItem('ai_eng_os_track', merged.osProfile.track);
+      } catch {
+        // ignore
+      }
+      if (prefs?.lang === 'ar' || prefs?.lang === 'en') {
+        setLangState(prefs.lang);
+      }
+      if (prefs?.theme === 'dark' || prefs?.theme === 'light') {
+        setThemeState(prefs.theme);
+      }
+      if (typeof prefs?.reducedMotion === 'boolean') {
+        setReducedMotionState(prefs.reducedMotion);
+      }
+    },
+    []
+  );
 
   const setOsTrack = useCallback((track: OsTrack) => {
     try {
@@ -636,6 +670,8 @@ export const AcademyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         clearDemoReviewItems,
         resetAllProgress,
         deleteAllLocalData,
+        stateRevision,
+        hydrateFromCloud,
       }}
     >
       {children}

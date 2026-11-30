@@ -41,7 +41,7 @@ test('completing AIB-100 lab and quiz unlocks AIB-101 via generic prerequisite g
   };
   const evals = evaluateCurriculumGraph(COURSES, progressed, LESSONS, QUIZ_QUESTIONS);
   assert.equal(evals['AIB-100'].status, 'practiced');
-  assert.equal(evals['AIB-101'].status, 'not_started'); // Unlocked (no content yet), no missing prereqs
+  assert.equal(evals['AIB-101'].status, 'available'); // Unlocked with full M1.4 lessons published
   assert.deepEqual(evals['AIB-101'].missingRequiredPrereqs, []);
   assert.equal(evals['AIB-102'].status, 'locked'); // Still requires AIB-101
 });

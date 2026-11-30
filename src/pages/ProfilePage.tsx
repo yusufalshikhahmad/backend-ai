@@ -11,8 +11,13 @@ import {
   Terminal,
   Monitor,
   RotateCcw,
+  Cloud,
+  LogIn,
+  LogOut,
+  RefreshCw,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
+import { useAuth } from '../context/AuthContext';
 import { PREFERENCE_STORAGE_KEYS, STORAGE_KEY } from '../state/learnerStore';
 
 export const ProfilePage: React.FC = () => {
@@ -31,8 +36,20 @@ export const ProfilePage: React.FC = () => {
     deleteAllLocalData,
     learner,
   } = useAcademy();
-  const [confirmMode, setConfirmMode] = useState<'none' | 'reset' | 'delete_all'>('none');
-  const [statusMsg, setStatusMsg] = useState<'none' | 'reset' | 'deleted_all'>('none');
+  const {
+    user,
+    authLoading,
+    syncStatus,
+    lastSyncedAt,
+    authError,
+    signInWithGoogle,
+    signOutUser,
+    syncNow,
+    deleteCloudAccount,
+  } = useAuth();
+  const [confirmMode, setConfirmMode] = useState<'none' | 'reset' | 'delete_all' | 'delete_cloud'>('none');
+  const [statusMsg, setStatusMsg] = useState<'none' | 'reset' | 'deleted_all' | 'deleted_cloud' | 'delete_cloud_err'>('none');
+  const [deletingCloud, setDeletingCloud] = useState(false);
 
   const completedBlocksTotal = Object.values(learner.completedBlockIds).reduce((a, b) => a + b.length, 0);
 
@@ -54,10 +71,229 @@ export const ProfilePage: React.FC = () => {
         </h1>
         <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
           {lang === 'ar'
-            ? 'خصّص نظام التشغيل التعليمي، المظهر، اللغة واتجاه الواجهة، وتفضيلات الحركة. تُحفظ جميع البيانات محلياً في متصفحك فقط.'
-            : 'Customize your OS learning track, appearance, language/direction, and motion preferences. All state stays strictly local in your browser.'}
+            ? 'خصّص حساب المزامنة السحابية، نظام التشغيل التعليمي، المظهر، اللغة، وتفضيلات الحركة. يمكنك التعلم كضيف محلياً أو تسجيل الدخول للمزامنة عبر أجهزتك.'
+            : 'Manage optional cloud sync, OS learning track, appearance, language, and motion preferences. Learn locally as a guest or sign in to sync across devices.'}
         </p>
       </div>
+
+      {/* Cloud Account & Cross-Device Sync */}
+      <section
+        data-testid="profile-cloud-sync-section"
+        className="rounded-2xl border p-5"
+        style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Cloud className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--color-accent-text)' }} />
+            <div>
+              <h2 className="text-base font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                {lang === 'ar' ? 'الحساب والمزامنة السحابية (اختياري)' : 'Account & Cloud Sync (Optional)'}
+              </h2>
+              <p className="mt-0.5 text-xs sm:text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+                {user
+                  ? lang === 'ar'
+                    ? 'يُدمج تقدمك المحلي تلقائياً دون فقدان أي درس أو محاولة سابقة مع حسابك السحابي.'
+                    : 'Your local progress merges non-destructively with your cloud profile across browsers and devices.'
+                  : lang === 'ar'
+                    ? 'سجّل الدخول بحساب Google لحفظ ومزامنة تقدمك ومشاريعك عبر أجهزتك. عند أول تسجيل دخول يُحفظ كل تقدمك المحلي دون مسح.'
+                    : 'Sign in with Google to sync your progress, FSRS reviews, and project milestones across devices. Existing local progress merges automatically.'}
+              </p>
+            </div>
+          </div>
+
+          {!authLoading && !user && (
+            <button
+              type="button"
+              data-testid="profile-google-signin-btn"
+              onClick={() => void signInWithGoogle()}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-bold whitespace-nowrap sm:text-sm"
+              style={{
+                backgroundColor: 'var(--color-action-primary)',
+                color: 'var(--color-action-primary-fg)',
+              }}
+            >
+              <LogIn className="h-4 w-4" />
+              <span>{lang === 'ar' ? 'تسجيل الدخول عبر Google' : 'Sign in with Google'}</span>
+            </button>
+          )}
+        </div>
+
+        {authError && (
+          <p role="alert" className="mt-3 text-xs font-semibold" style={{ color: 'var(--color-error)' }}>
+            {authError}
+          </p>
+        )}
+
+        {user && (
+          <div className="mt-4 space-y-4 border-t pt-4" style={{ borderColor: 'var(--color-border)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="h-10 w-10 rounded-full border object-cover"
+                    style={{ borderColor: 'var(--color-border-strong)' }}
+                  />
+                ) : (
+                  <span
+                    className="flex h-10 w-10 items-center justify-center rounded-full font-mono text-sm font-bold"
+                    style={{ backgroundColor: 'var(--color-surface-3)', color: 'var(--color-text-primary)' }}
+                  >
+                    {(user.displayName || user.email || 'U').slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <div>
+                  <p className="text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
+                    {user.displayName || (lang === 'ar' ? 'متعلم مسجّل' : 'Signed-in Learner')}
+                  </p>
+                  <p className="ltr-isolate font-mono text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                    {user.email}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="text-xs font-semibold"
+                  style={{
+                    color:
+                      syncStatus === 'synced'
+                        ? 'var(--color-success)'
+                        : syncStatus === 'error'
+                          ? 'var(--color-warning)'
+                          : 'var(--color-text-muted)',
+                  }}
+                >
+                  {syncStatus === 'syncing'
+                    ? lang === 'ar'
+                      ? 'جارٍ المزامنة...'
+                      : 'Syncing...'
+                    : syncStatus === 'synced'
+                      ? lang === 'ar'
+                        ? `تمت المزامنة${lastSyncedAt ? ` (${new Date(lastSyncedAt).toLocaleTimeString()})` : ''}`
+                        : `Synced${lastSyncedAt ? ` (${new Date(lastSyncedAt).toLocaleTimeString()})` : ''}`
+                      : syncStatus === 'error'
+                        ? lang === 'ar'
+                          ? 'حفظ محلي نشط (أعد المحاولة للمزامنة)'
+                          : 'Saved locally (retry sync)'
+                        : lang === 'ar'
+                          ? 'جاهز للمزامنة'
+                          : 'Ready to sync'}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => void syncNow()}
+                  disabled={syncStatus === 'syncing'}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap disabled:opacity-60"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text-primary)',
+                  }}
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                  <span>{lang === 'ar' ? 'مزامنة الآن' : 'Sync Now'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void signOutUser()}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border)',
+                    color: 'var(--color-text-secondary)',
+                  }}
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>{lang === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: 'var(--color-border)' }}>
+              <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                {lang === 'ar'
+                  ? 'حق المحو الكامل: يحذف حسابك وجميع سجلاتك السحابية والمحلية نهائياً.'
+                  : 'Right to erasure: permanently removes your cloud account, synced progress, and local records.'}
+              </span>
+              {confirmMode === 'delete_cloud' ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={deletingCloud}
+                    onClick={async () => {
+                      setDeletingCloud(true);
+                      const ok = await deleteCloudAccount();
+                      setDeletingCloud(false);
+                      setConfirmMode('none');
+                      setStatusMsg(ok ? 'deleted_cloud' : 'delete_cloud_err');
+                    }}
+                    className="min-h-[40px] rounded-xl px-3.5 text-xs font-bold text-white whitespace-nowrap disabled:opacity-60"
+                    style={{ backgroundColor: 'var(--color-error)' }}
+                  >
+                    {deletingCloud
+                      ? lang === 'ar'
+                        ? 'جارٍ الحذف...'
+                        : 'Deleting...'
+                      : lang === 'ar'
+                        ? 'تأكيد حذف الحساب والبيانات'
+                        : 'Confirm Cloud Account Deletion'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmMode('none')}
+                    className="min-h-[40px] rounded-xl border px-3 text-xs font-semibold"
+                    style={{
+                      backgroundColor: 'var(--color-surface-2)',
+                      borderColor: 'var(--color-border)',
+                      color: 'var(--color-text-primary)',
+                    }}
+                  >
+                    {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="profile-delete-cloud-btn"
+                  onClick={() => {
+                    setConfirmMode('delete_cloud');
+                    setStatusMsg('none');
+                  }}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-error)',
+                    color: 'var(--color-error)',
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{lang === 'ar' ? 'حذف الحساب السحابي بالكامل' : 'Delete Cloud Account & Data'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {statusMsg === 'deleted_cloud' && (
+          <p role="status" className="mt-3 text-xs font-semibold" style={{ color: 'var(--color-success)' }}>
+            {lang === 'ar'
+              ? 'تم حذف حسابك السحابي وجميع بياناتك المحلية نهائياً.'
+              : 'Your cloud account and local browser records have been permanently deleted.'}
+          </p>
+        )}
+        {statusMsg === 'delete_cloud_err' && (
+          <p role="alert" className="mt-3 text-xs font-semibold" style={{ color: 'var(--color-error)' }}>
+            {lang === 'ar'
+              ? 'تعذّر إتمام حذف الحساب السحابي الآن. حاول مجدداً.'
+              : 'Could not delete cloud account right now. Please try again.'}
+          </p>
+        )}
+      </section>
 
       {/* OS Learning Track */}
       <section className="rounded-2xl border p-5" style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-border-strong)' }}>
@@ -300,8 +536,8 @@ export const ProfilePage: React.FC = () => {
             </div>
             <p className="mt-1 text-xs tabular-nums sm:text-sm" style={{ color: 'var(--color-text-secondary)' }}>
               {lang === 'ar'
-                ? `خطوات مكتملة: ${completedBlocksTotal} · مختبرات: ${learner.completedLabs.length} · محاولات تحقق: ${Object.keys(learner.attempts).length}. لا يوجد خادم أو مزامنة سحابية في هذه النسخة.`
-                : `Completed blocks: ${completedBlocksTotal} · Labs: ${learner.completedLabs.length} · Attempts: ${Object.keys(learner.attempts).length}. Stored strictly in localStorage.`}
+                ? `خطوات مكتملة: ${completedBlocksTotal} · مختبرات: ${learner.completedLabs.length} · محاولات تحقق: ${Object.keys(learner.attempts).length}. محفوظ محلياً في متصفحك مع إمكانية المزامنة السحابية الاختيارية.`
+                : `Completed blocks: ${completedBlocksTotal} · Labs: ${learner.completedLabs.length} · Attempts: ${Object.keys(learner.attempts).length}. Stored locally with optional cloud sync.`}
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -315,7 +551,7 @@ export const ProfilePage: React.FC = () => {
                 <span>{lang === 'ar' ? 'تصدير التقدم (JSON)' : 'Export Progress (JSON)'}</span>
               </button>
 
-              {confirmMode === 'none' ? (
+              {confirmMode === 'none' || confirmMode === 'delete_cloud' ? (
                 <>
                   <button
                     type="button"
@@ -396,12 +632,12 @@ export const ProfilePage: React.FC = () => {
             >
               <div className="flex items-center gap-2 font-bold" style={{ color: 'var(--color-text-primary)' }}>
                 <ShieldCheck className="h-4 w-4 shrink-0" style={{ color: 'var(--color-success)' }} />
-                <span>{lang === 'ar' ? 'الخصوصية وتخزين المتصفح المحلي' : 'Local Privacy & Storage Disclosure'}</span>
+                <span>{lang === 'ar' ? 'الخصوصية والملكية الكاملة لبياناتك' : 'Privacy & Data Ownership'}</span>
               </div>
               <p style={{ color: 'var(--color-text-secondary)' }}>
                 {lang === 'ar'
-                  ? 'تعمل هذه النسخة دون خادم أو تسجيل دخول أو تتبع أو تحليلات. لا يغادر أي سجل تعلم أو ملاحظة تأمل متصفحك. لتصدير نسخة احتياطية قبل تجربة متصفح أو جهاز آخر، استخدم زر التصدير أعلاه.'
-                  : 'No backend, login, cookies, or third-party telemetry are used. All progress and reflections remain strictly inside this browser profile. Export JSON above to back up or transfer between browsers.'}
+                  ? 'تعمل المنصة بنمط محلي أولاً (Local-First) بدون تتبع إعلاني. في وضع الضيف لا تغادر بياناتك متصفحك، وعند اختيار المزامنة بحساب Google يمكنك تصدير نسخة JSON أو حذف حسابك وجميع بياناتك نهائياً في أي وقت.'
+                  : 'The academy runs local-first with zero ad tracking. In guest mode your progress stays in your browser; when signed in with Google you can export JSON or permanently erase your cloud account and local records at any time.'}
               </p>
               <p className="ltr-isolate font-mono text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
                 Keys: {[STORAGE_KEY, ...PREFERENCE_STORAGE_KEYS].join(', ')}

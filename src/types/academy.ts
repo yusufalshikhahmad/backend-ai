@@ -42,6 +42,7 @@ export const ALLOWED_COURSE_RELEASE_STATUSES: readonly CourseReleaseStatus[] = [
   'approved',
   'published',
 ];
+export type CourseTrack = 'core' | 'advanced_nlp';
 export type ContentTier = 'core' | 'practice' | 'enrichment' | 'reference';
 export type EnvironmentScope = 'simulated' | 'host_command_reference' | 'mixed';
 
@@ -78,6 +79,7 @@ export interface Course {
   prerequisitesRecommended: string[];
   verifiedSource: boolean;
   releaseStatus?: CourseReleaseStatus;
+  track?: CourseTrack;
   credits?: number;
   estimatedWeeks?: number;
   pdfReference?: LocalizedText;

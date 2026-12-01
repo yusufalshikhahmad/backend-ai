@@ -9,7 +9,7 @@ async function checkAccessibility(page: import('@playwright/test').Page) {
 }
 
 test.describe('M4 Core Curriculum (Semesters 2-3) & Release Lifecycle', () => {
-  test('Curriculum Map displays 11/16 published vs 5 planned Semester 4 courses cleanly with 0 Axe violations', async ({
+  test('Curriculum Map displays 16/16 published core courses and 35 interactive lessons cleanly with 0 Axe violations', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -22,8 +22,8 @@ test.describe('M4 Core Curriculum (Semesters 2-3) & Release Lifecycle', () => {
 
     const summary = page.getByTestId('curriculum-release-summary');
     await expect(summary).toBeVisible();
-    await expect(summary).toContainText('11/16');
-    await expect(summary).toContainText('26');
+    await expect(summary).toContainText('16/16');
+    await expect(summary).toContainText('35');
 
     // All 5 M4 courses should be visible on the semester map
     for (const code of ['AIB-111', 'AIB-120', 'AIB-201', 'AIB-202', 'AIB-203']) {
@@ -81,7 +81,7 @@ test.describe('M4 Core Curriculum (Semesters 2-3) & Release Lifecycle', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test('Dashboard shows non-inflated published denominator (26 lessons across 11 published courses)', async ({
+  test('Dashboard shows non-inflated published denominator (35 core lessons across 16/16 published courses + 6 specialization)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
@@ -89,8 +89,8 @@ test.describe('M4 Core Curriculum (Semesters 2-3) & Release Lifecycle', () => {
 
     const denom = page.getByTestId('dashboard-published-denominator');
     await expect(denom).toBeVisible();
-    await expect(denom).toContainText('0/26');
-    await expect(denom).toContainText('11');
-    await expect(denom).toContainText('5');
+    await expect(denom).toContainText('0/35');
+    await expect(denom).toContainText('16/16');
+    await expect(denom).toContainText('6');
   });
 });

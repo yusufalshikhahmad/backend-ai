@@ -6,6 +6,7 @@ import { TERMINAL_EXERCISES } from '../data/terminalExercises';
 import { DEFAULT_LEARNER_STATE } from '../state/learnerStore';
 import {
   getAcademyProgressSummary,
+  getCoreCourses,
   getPublishedCourses,
   isCoursePublished,
 } from './masteryEngine';
@@ -14,13 +15,14 @@ import { validateContentBundle } from './contentValidator';
 import { searchCurriculum } from '../ai/retriever/curriculumIndex';
 import { CourseReleaseStatus } from '../types/academy';
 
-test('M4 course release lifecycle cleanly separates 11 published core courses from 5 catalog_only Semester 4 courses', () => {
-  const published = getPublishedCourses(COURSES);
-  const catalogOnly = COURSES.filter((c) => c.releaseStatus === 'catalog_only');
+test('Course release lifecycle publishes all 16/16 core courses and preserves catalog_only exclusion behavior', () => {
+  const coreCourses = getCoreCourses(COURSES);
+  const published = getPublishedCourses(coreCourses);
+  const catalogOnly = coreCourses.filter((c) => c.releaseStatus === 'catalog_only');
 
-  assert.equal(COURSES.length, 16);
-  assert.equal(published.length, 11);
-  assert.equal(catalogOnly.length, 5);
+  assert.equal(coreCourses.length, 16);
+  assert.equal(published.length, 16);
+  assert.equal(catalogOnly.length, 0);
 
   const expectedPublishedCodes = [
     'AIB-100',
@@ -34,32 +36,45 @@ test('M4 course release lifecycle cleanly separates 11 published core courses fr
     'AIB-203',
     'AIB-301',
     'AIB-302',
+    'AIB-303',
+    'AIB-304',
+    'AIB-401',
+    'AIB-402',
+    'AIB-490',
   ];
   assert.deepEqual(
     published.map((c) => c.code),
     expectedPublishedCodes
   );
 
-  const expectedCatalogOnlyCodes = ['AIB-303', 'AIB-304', 'AIB-401', 'AIB-402', 'AIB-490'];
-  assert.deepEqual(
-    catalogOnly.map((c) => c.code),
-    expectedCatalogOnlyCodes
-  );
-
-  for (const c of catalogOnly) {
-    assert.equal(isCoursePublished(c), false);
+  for (const c of published) {
+    assert.equal(isCoursePublished(c), true);
   }
 });
 
-test('getAcademyProgressSummary excludes catalog_only courses from completion denominator', () => {
+test('getAcademyProgressSummary computes 16/16 published core denominator and excludes synthetic catalog_only courses', () => {
   const baseline = getAcademyProgressSummary(COURSES, DEFAULT_LEARNER_STATE, LESSONS, QUIZ_QUESTIONS);
-  assert.equal(baseline.publishedCoursesCount, 11);
-  assert.equal(baseline.catalogOnlyCoursesCount, 5);
+  assert.equal(baseline.publishedCoursesCount, 16);
+  assert.equal(baseline.catalogOnlyCoursesCount, 0);
   assert.equal(baseline.totalCatalogCount, 16);
-  assert.equal(baseline.totalPublishedLessonsCount, 26);
+  assert.equal(baseline.totalPublishedLessonsCount, 35);
   assert.equal(baseline.overallPublishedPct, 0);
 
-  // Complete every required block of all 26 published lessons -> must reach 100% without touching catalog_only courses
+  // Verify synthetic catalog_only course is still excluded from completion math
+  const syntheticCatalog = COURSES.map((c) =>
+    c.code === 'AIB-490' ? { ...c, releaseStatus: 'catalog_only' as CourseReleaseStatus } : c
+  );
+  const syntheticSummary = getAcademyProgressSummary(
+    syntheticCatalog,
+    DEFAULT_LEARNER_STATE,
+    LESSONS,
+    QUIZ_QUESTIONS
+  );
+  assert.equal(syntheticSummary.publishedCoursesCount, 15);
+  assert.equal(syntheticSummary.catalogOnlyCoursesCount, 1);
+  assert.equal(syntheticSummary.totalPublishedLessonsCount, 34);
+
+  // Complete every required block of all 35 published core lessons -> must reach 100%
   const completedBlockIds: Record<string, string[]> = {};
   for (const lesson of Object.values(LESSONS)) {
     completedBlockIds[lesson.slug] = lesson.blocks
@@ -73,8 +88,8 @@ test('getAcademyProgressSummary excludes catalog_only courses from completion de
     LESSONS,
     QUIZ_QUESTIONS
   );
-  assert.equal(allPublishedDone.completedCoursesCount, 11);
-  assert.equal(allPublishedDone.completedLessonsCount, 26);
+  assert.equal(allPublishedDone.completedCoursesCount, 16);
+  assert.equal(allPublishedDone.completedLessonsCount, 35);
   assert.equal(allPublishedDone.overallPublishedPct, 100);
 });
 
@@ -87,8 +102,9 @@ test('Semesters 2-3 prerequisite DAG unlocks AIB-111 -> AIB-201 -> AIB-202 -> AI
   assert.deepEqual(initialEvals['AIB-201'].missingRequiredPrereqs, ['AIB-111', 'AIB-120']);
   assert.equal(initialEvals['AIB-202'].status, 'locked');
   assert.equal(initialEvals['AIB-203'].status, 'locked');
-  assert.equal(initialEvals['AIB-303'].releaseStatus, 'catalog_only');
-  assert.equal(initialEvals['AIB-303'].hasPublishedContent, false);
+  assert.equal(initialEvals['AIB-303'].releaseStatus, 'published');
+  assert.equal(initialEvals['AIB-303'].hasPublishedContent, true);
+  assert.equal(initialEvals['AIB-303'].status, 'locked');
 
   // Satisfy AIB-111 and AIB-120 via objective quiz attempts -> unlocks AIB-201
   const unlocked201State = {
@@ -159,6 +175,7 @@ test('contentValidator enforces releaseStatus schema and rejects published cours
         ...c,
         releaseStatus: 'published' as CourseReleaseStatus,
         verifiedSource: false,
+        modules: [{ id: 'aib-304-empty', title: c.modules[0].title, estimatedMinutes: 25 }],
       };
     }
     if (c.code === 'AIB-401') {

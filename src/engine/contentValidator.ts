@@ -45,6 +45,7 @@ export const DEFAULT_LAB_SLUGS = [
   'ai-simulators',
   'python-sandbox',
   'incident-triage',
+  'arabic-nlp-studio',
 ];
 
 const ALLOWED_QUALITY_STATUSES: ReadonlySet<ContentQualityStatus> = new Set([

@@ -9,11 +9,19 @@ import { M4_SEM2_LESSONS } from './m4Sem2Lessons';
 import { M4_SEM23_DEEP_LESSONS } from './m4Sem23DeepLessons';
 import { M4_SEM23_QUESTIONS } from './m4Sem23Questions';
 import { M4_SEM23_PROJECTS } from './m4Sem23Projects';
+import { M5_ADVANCED_NLP_QUESTIONS } from './m5AdvancedNlpQuestions';
+import { M5_ADVANCED_NLP_LESSONS } from './m5AdvancedNlpLessons';
+import { M5_ADVANCED_NLP_PROJECTS } from './m5AdvancedNlpProjects';
+import { M6_SEM4_QUESTIONS } from './m6Sem4Questions';
+import { M6_SEM4_LESSONS } from './m6Sem4Lessons';
+import { M6_SEM4_PROJECTS } from './m6Sem4Projects';
 
 export const QUIZ_QUESTIONS: Record<string, QuizQuestion> = {
   ...AIB100_QUESTIONS,
   ...M14_CORE_QUESTIONS,
   ...M4_SEM23_QUESTIONS,
+  ...M5_ADVANCED_NLP_QUESTIONS,
+  ...M6_SEM4_QUESTIONS,
 };
 
 export const LESSONS: Record<string, Lesson> = {
@@ -21,6 +29,8 @@ export const LESSONS: Record<string, Lesson> = {
   ...M14_CORE_LESSONS,
   ...M4_SEM2_LESSONS,
   ...M4_SEM23_DEEP_LESSONS,
+  ...M5_ADVANCED_NLP_LESSONS,
+  ...M6_SEM4_LESSONS,
 };
 
 const RAW_PROJECTS: ProjectBrief[] = [
@@ -146,6 +156,8 @@ const RAW_PROJECTS: ProjectBrief[] = [
   },
   ...M14_CORE_PROJECTS,
   ...M4_SEM23_PROJECTS,
+  ...M5_ADVANCED_NLP_PROJECTS,
+  ...M6_SEM4_PROJECTS,
 ];
 
 export const PROJECTS: ProjectBrief[] = hydrateProjectsWithOsVariants(RAW_PROJECTS);

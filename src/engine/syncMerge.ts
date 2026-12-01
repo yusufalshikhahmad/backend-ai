@@ -23,6 +23,32 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isSafeRecordKey(key: string): boolean {
+  return key.length > 0 && key.length <= 160 && !FORBIDDEN_RECORD_KEYS.has(key);
+}
+
+const ACCIDENTAL_SECRET_PATTERNS: readonly RegExp[] = [
+  /AIza[0-9A-Za-z_-]{20,}/g,
+  /sk-ant-[0-9A-Za-z_-]{12,}/g,
+  /sk-or-v1-[0-9A-Za-z_-]{12,}/g,
+  /sk-proj-[0-9A-Za-z_-]{12,}/g,
+  /sk-[0-9A-Za-z_-]{16,}/g,
+  /gsk_[0-9A-Za-z_-]{16,}/g,
+  /ghp_[0-9A-Za-z]{20,}/g,
+  /github_pat_[0-9A-Za-z_]{20,}/g,
+  /hf_[0-9A-Za-z]{20,}/g,
+];
+
+function scrubAccidentalSecrets(text: string): string {
+  let clean = text;
+  for (const pat of ACCIDENTAL_SECRET_PATTERNS) {
+    clean = clean.replace(pat, '[REDACTED_SECRET]');
+  }
+  return clean;
+}
+
 function sanitizeReviewConfigLocal(
   raw?: Partial<ReviewSchedulerConfig>
 ): ReviewSchedulerConfig {
@@ -94,7 +120,7 @@ export function sanitizeIncomingLearnerState(raw: unknown): LearnerState {
   const completedBlockIds: Record<string, string[]> = {};
   if (isPlainObject(raw.completedBlockIds)) {
     for (const [slug, ids] of Object.entries(raw.completedBlockIds)) {
-      if (Array.isArray(ids)) {
+      if (isSafeRecordKey(slug) && Array.isArray(ids)) {
         completedBlockIds[slug] = ids.filter((x): x is string => typeof x === 'string');
       }
     }
@@ -103,7 +129,7 @@ export function sanitizeIncomingLearnerState(raw: unknown): LearnerState {
   const openedLessons: Record<string, number> = {};
   if (isPlainObject(raw.openedLessons)) {
     for (const [slug, ts] of Object.entries(raw.openedLessons)) {
-      if (typeof ts === 'number' && Number.isFinite(ts) && ts > 0) {
+      if (isSafeRecordKey(slug) && typeof ts === 'number' && Number.isFinite(ts) && ts > 0) {
         openedLessons[slug] = ts;
       }
     }
@@ -112,7 +138,7 @@ export function sanitizeIncomingLearnerState(raw: unknown): LearnerState {
   const lastVisitedBlockIndex: Record<string, number> = {};
   if (isPlainObject(raw.lastVisitedBlockIndex)) {
     for (const [slug, idx] of Object.entries(raw.lastVisitedBlockIndex)) {
-      if (typeof idx === 'number' && Number.isFinite(idx) && idx >= 0) {
+      if (isSafeRecordKey(slug) && typeof idx === 'number' && Number.isFinite(idx) && idx >= 0) {
         lastVisitedBlockIndex[slug] = Math.floor(idx);
       }
     }
@@ -121,13 +147,16 @@ export function sanitizeIncomingLearnerState(raw: unknown): LearnerState {
   const reflections: Record<string, string> = {};
   if (isPlainObject(raw.reflections)) {
     for (const [slug, text] of Object.entries(raw.reflections)) {
-      if (typeof text === 'string') reflections[slug] = text.slice(0, 8000);
+      if (isSafeRecordKey(slug) && typeof text === 'string') {
+        reflections[slug] = scrubAccidentalSecrets(text.slice(0, 8000));
+      }
     }
   }
 
   const attempts: LearnerState['attempts'] = {};
   if (isPlainObject(raw.attempts)) {
     for (const [qid, rec] of Object.entries(raw.attempts)) {
+      if (!isSafeRecordKey(qid)) continue;
       if (
         isPlainObject(rec) &&
         typeof rec.questionId === 'string' &&
@@ -214,6 +243,7 @@ export function sanitizeIncomingLearnerState(raw: unknown): LearnerState {
   if (isPlainObject(raw.completedIncidents)) {
     for (const [id, rec] of Object.entries(raw.completedIncidents)) {
       if (
+        isSafeRecordKey(id) &&
         isPlainObject(rec) &&
         typeof rec.incidentId === 'string' &&
         typeof rec.solvedAt === 'number' &&
@@ -224,7 +254,7 @@ export function sanitizeIncomingLearnerState(raw: unknown): LearnerState {
           incidentId: rec.incidentId,
           solvedAt: rec.solvedAt,
           rootCauseId: rec.rootCauseId,
-          postmortem: rec.postmortem.slice(0, 4000),
+          postmortem: scrubAccidentalSecrets(rec.postmortem.slice(0, 4000)),
         };
       }
     }
@@ -234,6 +264,7 @@ export function sanitizeIncomingLearnerState(raw: unknown): LearnerState {
   if (isPlainObject(raw.diagnosticResults)) {
     for (const [code, rec] of Object.entries(raw.diagnosticResults)) {
       if (
+        isSafeRecordKey(code) &&
         isPlainObject(rec) &&
         typeof rec.courseCode === 'string' &&
         typeof rec.score === 'number' &&
@@ -255,7 +286,7 @@ export function sanitizeIncomingLearnerState(raw: unknown): LearnerState {
   const projects: Record<string, ProjectProgress> = {};
   if (isPlainObject(raw.projects)) {
     for (const [slug, p] of Object.entries(raw.projects)) {
-      if (isPlainObject(p)) {
+      if (isSafeRecordKey(slug) && isPlainObject(p)) {
         projects[slug] = {
           completedMilestones: Array.isArray(p.completedMilestones)
             ? p.completedMilestones.filter((x): x is string => typeof x === 'string')
@@ -263,8 +294,14 @@ export function sanitizeIncomingLearnerState(raw: unknown): LearnerState {
           completedDeliverables: Array.isArray(p.completedDeliverables)
             ? p.completedDeliverables.filter((x): x is string => typeof x === 'string')
             : [],
-          artifactUrl: typeof p.artifactUrl === 'string' ? p.artifactUrl.slice(0, 500) : '',
-          reflectionNote: typeof p.reflectionNote === 'string' ? p.reflectionNote.slice(0, 8000) : '',
+          artifactUrl:
+            typeof p.artifactUrl === 'string'
+              ? scrubAccidentalSecrets(p.artifactUrl.slice(0, 500))
+              : '',
+          reflectionNote:
+            typeof p.reflectionNote === 'string'
+              ? scrubAccidentalSecrets(p.reflectionNote.slice(0, 8000))
+              : '',
           submittedAt: typeof p.submittedAt === 'number' ? p.submittedAt : undefined,
         };
       }

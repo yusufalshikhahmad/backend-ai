@@ -52,9 +52,31 @@ const verifyGitHubSchema = z.object({
 const verifyRateLimitMap = new Map<string, number[]>();
 const VERIFY_WINDOW_MS = 60_000;
 const VERIFY_MAX_PER_WINDOW = 20;
+const VERIFY_MAX_TRACKED_IPS = 5_000;
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://apis.google.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: https:",
+  "connect-src 'self' https: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*",
+  "worker-src 'self' blob: https://cdn.jsdelivr.net",
+  "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
 
 function isRateLimited(ipKey: string): boolean {
   const now = Date.now();
+  if (verifyRateLimitMap.size > VERIFY_MAX_TRACKED_IPS) {
+    for (const [key, list] of verifyRateLimitMap.entries()) {
+      const active = list.filter((t) => now - t < VERIFY_WINDOW_MS);
+      if (active.length === 0) verifyRateLimitMap.delete(key);
+      else verifyRateLimitMap.set(key, active);
+    }
+  }
   const timestamps = (verifyRateLimitMap.get(ipKey) ?? []).filter(
     (t) => now - t < VERIFY_WINDOW_MS
   );
@@ -72,10 +94,15 @@ export async function createApp() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '512kb' }));
 
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Cache-Control', 'no-store');
+    }
     next();
   });
 

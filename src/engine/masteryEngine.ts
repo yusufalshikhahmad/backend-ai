@@ -218,6 +218,17 @@ export function isCoursePublished(course: Course): boolean {
   return Boolean(course.verifiedSource && course.primaryLessonSlug);
 }
 
+export function getCoreCourses(courses: Course[]): Course[] {
+  return courses.filter((c) => (c.track ?? 'core') === 'core');
+}
+
+export function getSpecializationCourses(
+  courses: Course[],
+  track: 'advanced_nlp' = 'advanced_nlp'
+): Course[] {
+  return courses.filter((c) => c.track === track);
+}
+
 export function getPublishedCourses(courses: Course[]): Course[] {
   return courses.filter(isCoursePublished);
 }
@@ -231,6 +242,9 @@ export interface AcademyProgressSummary {
   completedLessonsCount: number;
   totalPublishedLessonsCount: number;
   overallPublishedPct: number;
+  specializationCoursesCount: number;
+  specializationCompletedLessonsCount: number;
+  specializationTotalLessonsCount: number;
 }
 
 export function getAcademyProgressSummary(
@@ -239,8 +253,9 @@ export function getAcademyProgressSummary(
   lessonsBySlug: Record<string, Lesson>,
   questionsById: Record<string, QuizQuestion>
 ): AcademyProgressSummary {
-  const published = getPublishedCourses(courses);
-  const catalogOnlyCount = courses.length - published.length;
+  const coreCourses = getCoreCourses(courses);
+  const published = getPublishedCourses(coreCourses);
+  const catalogOnlyCount = coreCourses.length - published.length;
 
   let completedCoursesCount = 0;
   let masteredCoursesCount = 0;
@@ -267,16 +282,28 @@ export function getAcademyProgressSummary(
     }
   }
 
+  const specPublished = getPublishedCourses(getSpecializationCourses(courses, 'advanced_nlp'));
+  let specializationCompletedLessonsCount = 0;
+  let specializationTotalLessonsCount = 0;
+  for (const course of specPublished) {
+    const summary = getCourseMasterySummary(course, learner, lessonsBySlug, questionsById);
+    specializationTotalLessonsCount += summary.totalLessons;
+    specializationCompletedLessonsCount += summary.completedOrMasteredCount;
+  }
+
   return {
     publishedCoursesCount: published.length,
     catalogOnlyCoursesCount: catalogOnlyCount,
-    totalCatalogCount: courses.length,
+    totalCatalogCount: coreCourses.length,
     completedCoursesCount,
     masteredCoursesCount,
     completedLessonsCount,
     totalPublishedLessonsCount,
     overallPublishedPct:
       reqBlocksTotal > 0 ? Math.round((reqBlocksDone / reqBlocksTotal) * 100) : 0,
+    specializationCoursesCount: specPublished.length,
+    specializationCompletedLessonsCount,
+    specializationTotalLessonsCount,
   };
 }
 

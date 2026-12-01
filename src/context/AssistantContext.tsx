@@ -53,6 +53,8 @@ interface AssistantContextValue {
   testingConnection: boolean;
   lastConnectionTest: ConnectionTestResult | null;
   pageContext: AssistantPageContext;
+  sharePageContext: boolean;
+  setSharePageContext: (share: boolean) => void;
   drawerOpen: boolean;
   drawerPrefill: string;
   setDrawerPrefill: (text: string) => void;
@@ -108,6 +110,7 @@ export const AssistantProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPrefill, setDrawerPrefill] = useState('');
   const [drawerSpoilerLock, setDrawerSpoilerLock] = useState(false);
+  const [sharePageContext, setSharePageContext] = useState(true);
 
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -317,10 +320,18 @@ export const AssistantProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!trimmed || isStreaming) return;
 
       const modeToUse = options?.mode ?? activeMode;
-      const effectiveContext: AssistantPageContext = {
-        ...pageContext,
-        spoilerLockActive: options?.spoilerLock ?? pageContext.spoilerLockActive,
-      };
+      const effectiveContext: AssistantPageContext = sharePageContext
+        ? {
+            ...pageContext,
+            spoilerLockActive: options?.spoilerLock ?? pageContext.spoilerLockActive,
+          }
+        : {
+            route: '/assistant',
+            osTrack: pageContext.osTrack,
+            windowsMode: pageContext.windowsMode,
+            lang: pageContext.lang,
+            spoilerLockActive: options?.spoilerLock ?? pageContext.spoilerLockActive,
+          };
 
       const composed = composeGroundedPrompt({
         userMessage: trimmed,
@@ -472,7 +483,7 @@ export const AssistantProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setIsStreaming(false);
       }
     },
-    [isStreaming, activeMode, pageContext, activeSession, activeProfile, lang]
+    [isStreaming, activeMode, pageContext, sharePageContext, activeSession, activeProfile, lang]
   );
 
   const exportActiveSessionMarkdown = useCallback(() => {
@@ -498,6 +509,8 @@ export const AssistantProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     testingConnection,
     lastConnectionTest,
     pageContext,
+    sharePageContext,
+    setSharePageContext,
     drawerOpen,
     drawerPrefill,
     setDrawerPrefill,

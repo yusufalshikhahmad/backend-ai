@@ -9,15 +9,17 @@ import { OsOnboardingScreen } from './components/OsOnboardingScreen';
 import { CommandPalette } from './components/CommandPalette';
 import { AssistantDrawer } from './components/assistant/AssistantDrawer';
 import { HomePage } from './pages/HomePage';
-import { DashboardPage } from './pages/DashboardPage';
-import { CurriculumMapPage } from './pages/CurriculumMapPage';
-import { LessonPlayerPage } from './pages/LessonPlayerPage';
-import { LabPage } from './pages/LabPage';
-import { ReviewPage } from './pages/ReviewPage';
-import { ProjectsPage } from './pages/ProjectsPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { AuthorPreviewPage } from './pages/AuthorPreviewPage';
 
+const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const CurriculumMapPage = lazy(() => import('./pages/CurriculumMapPage').then((m) => ({ default: m.CurriculumMapPage })));
+const LessonPlayerPage = lazy(() => import('./pages/LessonPlayerPage').then((m) => ({ default: m.LessonPlayerPage })));
+const LabPage = lazy(() => import('./pages/LabPage').then((m) => ({ default: m.LabPage })));
+const ReviewPage = lazy(() => import('./pages/ReviewPage').then((m) => ({ default: m.ReviewPage })));
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const AuthorPreviewPage = lazy(() => import('./pages/AuthorPreviewPage').then((m) => ({ default: m.AuthorPreviewPage })));
+const AdvancedNlpTrackPage = lazy(() => import('./pages/AdvancedNlpTrackPage').then((m) => ({ default: m.AdvancedNlpTrackPage })));
+const ReferenceHubPage = lazy(() => import('./pages/ReferenceHubPage').then((m) => ({ default: m.ReferenceHubPage })));
 const AssistantPage = lazy(() => import('./pages/AssistantPage'));
 
 const AppRouter: React.FC = () => {
@@ -44,6 +46,12 @@ const AppRouter: React.FC = () => {
     }
     if (cleanRoute === '/learn') {
       return <CurriculumMapPage />;
+    }
+    if (cleanRoute === '/tracks/advanced-nlp') {
+      return <AdvancedNlpTrackPage />;
+    }
+    if (cleanRoute === '/reference') {
+      return <ReferenceHubPage />;
     }
     if (cleanRoute.startsWith('/course/')) {
       const slug = cleanRoute.slice('/course/'.length);
@@ -76,17 +84,7 @@ const AppRouter: React.FC = () => {
       }
     }
     if (cleanRoute === '/assistant') {
-      return (
-        <Suspense
-          fallback={
-            <main className="mx-auto max-w-[1360px] px-4 py-12 text-center text-sm" style={{ color: 'var(--color-text-muted)' }}>
-              {lang === 'ar' ? 'جارٍ تحميل 404 Found AI...' : 'Loading 404 Found AI...'}
-            </main>
-          }
-        >
-          <AssistantPage />
-        </Suspense>
-      );
+      return <AssistantPage />;
     }
     if (cleanRoute === '/profile') {
       return <ProfilePage />;
@@ -119,7 +117,18 @@ const AppRouter: React.FC = () => {
       <AssistantDrawer />
       <ErrorBoundary>
         <div id="main-content" tabIndex={-1} className="flex-1 outline-none">
-          {renderPage()}
+          <Suspense
+            fallback={
+              <main
+                className="mx-auto max-w-[1200px] px-4 py-12 text-center text-sm"
+                style={{ color: 'var(--color-text-muted)' }}
+              >
+                {lang === 'ar' ? 'جارٍ تحميل المسار...' : 'Loading workspace...'}
+              </main>
+            }
+          >
+            {renderPage()}
+          </Suspense>
         </div>
       </ErrorBoundary>
       <footer
@@ -142,6 +151,14 @@ const AppRouter: React.FC = () => {
               style={{ color: 'var(--color-accent-text)' }}
             >
               404 Found AI
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/reference')}
+              className="font-semibold underline"
+              style={{ color: 'var(--color-accent-text)' }}
+            >
+              {lang === 'ar' ? 'مركز المراجع والملحقات' : 'Reference Hub'}
             </button>
             <button
               type="button"

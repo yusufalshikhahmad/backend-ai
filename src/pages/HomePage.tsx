@@ -38,6 +38,7 @@ export const HomePage: React.FC = () => {
     { id: 'python', label: 'Python', path: '/course/python-fundamentals' },
     { id: 'data', label: 'Data Engineering', path: '/course/data-engineering' },
     { id: 'rag', label: 'RAG Playground', path: '/lab/rag-playground' },
+    { id: 'arabic-nlp', label: 'Arabic NLP Track', path: '/tracks/advanced-nlp' },
     { id: 'agents', label: 'AI Agents', path: '/lab/agent-loop' },
   ];
 
@@ -56,6 +57,29 @@ export const HomePage: React.FC = () => {
       if (mode === 'lab') navigate('/lab/linux-aib100');
       else if (mode === 'project') navigate('/projects/linux-ai-service-scaffold');
       else navigate(`/lesson/${aibSummary.activeLessonSlug}`);
+      return;
+    }
+
+    if (
+      q.includes('nlp-a') ||
+      q.includes('nlp-b') ||
+      q.includes('nlp-c') ||
+      q.includes('nlp-d') ||
+      q.includes('nlp-e') ||
+      q.includes('nlp-f') ||
+      q.includes('arabic nlp') ||
+      q.includes('clitic') ||
+      q.includes('fertility') ||
+      q.includes('nfkc') ||
+      q.includes('onnx') ||
+      q.includes('pii') ||
+      q.includes('تشكيل') ||
+      q.includes('خصوبة') ||
+      q.includes('لهجات') ||
+      q.includes('تطبيع') ||
+      q.includes('كيانات')
+    ) {
+      navigate(mode === 'lab' ? '/lab/arabic-nlp-studio' : mode === 'project' ? '/projects/nlp-ar-intelligence-service' : '/tracks/advanced-nlp');
       return;
     }
 
@@ -150,8 +174,38 @@ export const HomePage: React.FC = () => {
       navigate(mode === 'lab' ? '/lab/rag-playground' : '/lesson/aib-302-rag-foundations');
       return;
     }
-    if (q.includes('agent') || q.includes('mcp') || q.includes('وكيل') || q.includes('أدوات') || q.includes('aib-303')) {
-      navigate('/lab/agent-loop');
+    if (
+      q.includes('reference') ||
+      q.includes('glossary') ||
+      q.includes('interview') ||
+      q.includes('appendix') ||
+      q.includes('مراجع') ||
+      q.includes('مسرد') ||
+      q.includes('مصطلحات') ||
+      q.includes('مقابلة') ||
+      q.includes('ملحقات')
+    ) {
+      navigate('/reference');
+      return;
+    }
+    if (q.includes('agent') || q.includes('mcp') || q.includes('hitl') || q.includes('وكيل') || q.includes('وكلاء') || q.includes('أدوات') || q.includes('aib-303')) {
+      navigate(mode === 'lab' ? '/lab/agent-loop' : '/lesson/aib-303-agent-loops-mcp-hitl');
+      return;
+    }
+    if (q.includes('vllm') || q.includes('pagedattention') || q.includes('ttft') || q.includes('tpot') || q.includes('quantization') || q.includes('استدلال') || q.includes('تكميم') || q.includes('aib-304')) {
+      navigate(mode === 'lab' ? '/lab/ai-simulators' : '/lesson/aib-304-latency-vram-kv-quantization');
+      return;
+    }
+    if (q.includes('mlops') || q.includes('mlflow') || q.includes('nginx') || q.includes('prometheus') || q.includes('drift') || q.includes('انحراف') || q.includes('aib-401')) {
+      navigate(mode === 'lab' ? '/lab/incident-triage' : '/lesson/aib-401-mlflow-dvc-docker-ci');
+      return;
+    }
+    if (q.includes('owasp') || q.includes('red team') || q.includes('injection') || q.includes('tenant') || q.includes('أمان') || q.includes('حقن') || q.includes('aib-402')) {
+      navigate('/lesson/aib-402-owasp-llm-injection-sandboxing');
+      return;
+    }
+    if (q.includes('capstone') || q.includes('تخرج') || q.includes('aib-490')) {
+      navigate(mode === 'project' ? '/projects/ai-backend-production-capstone' : '/lesson/aib-490-capstone-architecture-defense');
       return;
     }
     if (q.includes('python') || q.includes('بايثون') || q.includes('aib-101') || q.includes('aib-102')) {

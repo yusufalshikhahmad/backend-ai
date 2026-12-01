@@ -12,6 +12,7 @@ import {
   Code2,
   AlertOctagon,
   Network,
+  Languages,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { COURSES, SEMESTER_META } from '../data/curriculum';
@@ -30,6 +31,7 @@ import {
 } from '../engine/projectEvidence';
 import {
   getAcademyProgressSummary,
+  getCoreCourses,
   getCourseMasterySummary,
   getLessonMasterySummary,
   isCoursePublished,
@@ -522,9 +524,17 @@ export const DashboardPage: React.FC = () => {
         </div>
       </section>
 
-      {/* M2 Interactive Engineering Studios Quick Access */}
-      <section className="grid gap-3 sm:grid-cols-3">
+      {/* Interactive Engineering Studios & Advanced NLP Specialization Quick Access */}
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
+          {
+            path: '/tracks/advanced-nlp',
+            icon: Languages,
+            titleAr: 'تخصص Advanced NLP العربي',
+            titleEn: 'Advanced Arabic NLP Track',
+            descAr: '6 وحدات متخصصة (NLP-A←NLP-F)، مختبر Unicode/Fertility/NER، ومشروع التخرج.',
+            descEn: '6 modules (NLP-A→NLP-F), Arabic NLP Studio lab, and production capstone.',
+          },
           {
             path: '/lab/ai-simulators',
             icon: Sliders,
@@ -580,7 +590,31 @@ export const DashboardPage: React.FC = () => {
             {lang === 'ar' ? 'نظرة على الفصول الأربعة' : '4-Semester Curriculum Overview'}
           </h2>
           <p className="text-xs tabular-nums" style={{ color: 'var(--color-text-secondary)' }} data-testid="dashboard-published-denominator">
-            {lang === 'ar' ? (
+            {academyProgress.catalogOnlyCoursesCount === 0 ? (
+              lang === 'ar' ? (
+                <>
+                  التقدّم النشط:{' '}
+                  <span className="ltr-isolate font-mono font-semibold" style={{ color: 'var(--color-accent-text)' }}>
+                    {academyProgress.completedLessonsCount}/{academyProgress.totalPublishedLessonsCount}
+                  </span>{' '}
+                  درس منشور (عبر{' '}
+                  <span className="ltr-isolate font-mono font-semibold">
+                    {academyProgress.publishedCoursesCount}/{academyProgress.totalCatalogCount}
+                  </span>{' '}
+                  مقرراً أساسياً منشوراً +{' '}
+                  <span className="ltr-isolate font-mono">{academyProgress.specializationCoursesCount}</span>{' '}
+                  وحدات تخصص)
+                </>
+              ) : (
+                <>
+                  Active Progress:{' '}
+                  <span className="ltr-isolate font-mono font-semibold" style={{ color: 'var(--color-accent-text)' }}>
+                    {academyProgress.completedLessonsCount}/{academyProgress.totalPublishedLessonsCount}
+                  </span>{' '}
+                  published lessons ({academyProgress.publishedCoursesCount}/{academyProgress.totalCatalogCount} core courses + {academyProgress.specializationCoursesCount} specialization modules)
+                </>
+              )
+            ) : lang === 'ar' ? (
               <>
                 التقدّم النشط:{' '}
                 <span className="ltr-isolate font-mono font-semibold" style={{ color: 'var(--color-accent-text)' }}>
@@ -605,7 +639,7 @@ export const DashboardPage: React.FC = () => {
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {([1, 2, 3, 4] as const).map((sem) => {
-            const semCourses = COURSES.filter((c) => c.semester === sem);
+            const semCourses = getCoreCourses(COURSES).filter((c) => c.semester === sem);
             const publishedInSem = semCourses.filter(isCoursePublished).length;
             return (
               <button

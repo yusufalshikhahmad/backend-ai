@@ -69,6 +69,21 @@ export function parsePublicGitHubRepoUrl(rawInput: string): ParseGitHubUrlResult
     };
   }
 
+  if (
+    /[\u0000-\u001F\u007F\\]/.test(trimmed) ||
+    /(?:^|\/)\.\.(?:\/|$)/.test(trimmed) ||
+    /%2e/i.test(trimmed)
+  ) {
+    return {
+      valid: false,
+      errorCode: 'INVALID_REPO_PATH',
+      message: {
+        ar: 'اسم الحساب أو المستودع يحتوي على مسار أو محارف غير صالحة.',
+        en: 'Repository URL contains disallowed path traversal or invalid characters.',
+      },
+    };
+  }
+
   let parsed: URL;
   try {
     parsed = new URL(trimmed);

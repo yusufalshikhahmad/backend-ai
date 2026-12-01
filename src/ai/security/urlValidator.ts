@@ -95,6 +95,11 @@ export function isSafeMarkdownHref(rawHref: string): boolean {
   const trimmed = rawHref.trim();
   if (!trimmed) return false;
 
+  // Reject ASCII control chars or backslashes used to obfuscate javascript: / data: schemes
+  if (/[\u0000-\u001F\u007F\\]/.test(trimmed)) {
+    return false;
+  }
+
   // Safe internal SPA routes (block protocol-relative //evil.com)
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
     return true;

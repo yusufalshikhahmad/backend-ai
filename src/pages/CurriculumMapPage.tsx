@@ -10,6 +10,9 @@ import {
   Terminal,
   Lock,
   FileCode2,
+  Languages,
+  FlaskConical,
+  Library,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { COURSES, SEMESTER_META } from '../data/curriculum';
@@ -17,7 +20,9 @@ import { LESSONS, QUIZ_QUESTIONS } from '../data/lessonsAndProjects';
 import { evaluateAllCourses } from '../state/learnerStore';
 import {
   getAcademyProgressSummary,
+  getCoreCourses,
   getLessonMasterySummary,
+  getSpecializationCourses,
   isCoursePublished,
 } from '../engine/masteryEngine';
 import { resolveLessonForOs } from '../engine/osContentResolver';
@@ -51,7 +56,10 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
 
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
 
-  // Deterministic 4-semester SVG layout for Interactive Dependency Graph
+  const coreCourses = useMemo(() => getCoreCourses(COURSES), []);
+  const advancedNlpCourses = useMemo(() => getSpecializationCourses(COURSES, 'advanced_nlp'), []);
+
+  // Deterministic 4-semester SVG layout for Interactive Dependency Graph (Core 16 Courses)
   const graphData = useMemo(() => {
     const colWidth = 265;
     const rowHeight = 122;
@@ -64,7 +72,7 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
     const byCode: Record<string, GraphNodePos> = {};
 
     ([1, 2, 3, 4] as const).forEach((sem, semIdx) => {
-      const semCourses = COURSES.filter((c) => c.semester === sem);
+      const semCourses = coreCourses.filter((c) => c.semester === sem);
       semCourses.forEach((course, rowIdx) => {
         const pos: GraphNodePos = {
           course,
@@ -79,7 +87,7 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
     });
 
     const edges: { from: string; to: string; kind: 'required' | 'recommended' }[] = [];
-    for (const c of COURSES) {
+    for (const c of coreCourses) {
       for (const req of c.prerequisitesRequired) {
         if (byCode[req]) edges.push({ from: req, to: c.code, kind: 'required' });
       }
@@ -93,9 +101,9 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
       byCode,
       edges,
       width: padX * 2 + colWidth * 3 + nodeW,
-      height: padY + rowHeight * 4 + 28,
+      height: padY + rowHeight * 5 + 28,
     };
-  }, []);
+  }, [coreCourses]);
 
   if (selectedSlug && !selectedCourse) {
     return (
@@ -157,7 +165,11 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
               )}
             </div>
             <span style={{ color: 'var(--color-text-muted)' }}>
-              {SEMESTER_META[selectedCourse.semester].title[lang]}
+              {selectedCourse.track === 'advanced_nlp'
+                ? lang === 'ar'
+                  ? 'مسار التخصص المتقدم — TRACK-NLP-AR'
+                  : 'Advanced Specialization — TRACK-NLP-AR'
+                : SEMESTER_META[selectedCourse.semester].title[lang]}
             </span>
           </div>
 
@@ -318,29 +330,64 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
             {lang === 'ar' ? 'خريطة منهج هندسة الذكاء الاصطناعي الخلفية' : 'AI Backend Engineering Curriculum Map'}
           </h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--color-text-secondary)' }} data-testid="curriculum-release-summary">
-            {lang === 'ar' ? (
+            {academySummary.catalogOnlyCoursesCount === 0 ? (
+              lang === 'ar' ? (
+                <>
+                  <span className="ltr-isolate font-mono font-semibold">{academySummary.publishedCoursesCount}/{academySummary.totalCatalogCount}</span>{' '}
+                  مقرراً أساسياً منشوراً بالكامل (الفصول ١–٤،{' '}
+                  <span className="ltr-isolate font-mono font-semibold">{academySummary.totalPublishedLessonsCount}</span>{' '}
+                  درساً تفاعلياً) +{' '}
+                  <span className="ltr-isolate font-mono font-semibold">{academySummary.specializationCoursesCount}</span>{' '}
+                  وحدات تخصص متقدم (TRACK-NLP-AR).
+                </>
+              ) : (
+                <>
+                  <span className="ltr-isolate font-mono font-semibold">{academySummary.publishedCoursesCount}/{academySummary.totalCatalogCount}</span>{' '}
+                  core courses fully published (Semesters 1–4,{' '}
+                  <span className="ltr-isolate font-mono font-semibold">{academySummary.totalPublishedLessonsCount}</span>{' '}
+                  interactive lessons) +{' '}
+                  <span className="ltr-isolate font-mono font-semibold">{academySummary.specializationCoursesCount}</span>{' '}
+                  Advanced NLP specialization modules.
+                </>
+              )
+            ) : lang === 'ar' ? (
               <>
                 <span className="ltr-isolate font-mono font-semibold">{academySummary.publishedCoursesCount}/{academySummary.totalCatalogCount}</span>{' '}
-                مقرراً منشوراً بالكامل (الفصول ١–٣،{' '}
+                مقرراً منشوراً بالكامل (
                 <span className="ltr-isolate font-mono font-semibold">{academySummary.totalPublishedLessonsCount}</span>{' '}
                 درساً تفاعلياً) و{' '}
                 <span className="ltr-isolate font-mono font-semibold">{academySummary.catalogOnlyCoursesCount}</span>{' '}
-                مقررات مخططة للفصل الرابع (مستبعدة من نسبة الإنجاز حتى نشرها).
+                مقررات مخططة مستبعدة من نسبة الإنجاز حتى نشرها.
               </>
             ) : (
               <>
                 <span className="ltr-isolate font-mono font-semibold">{academySummary.publishedCoursesCount}/{academySummary.totalCatalogCount}</span>{' '}
-                courses published (Semesters 1–3,{' '}
+                courses published (
                 <span className="ltr-isolate font-mono font-semibold">{academySummary.totalPublishedLessonsCount}</span>{' '}
                 interactive lessons) and{' '}
                 <span className="ltr-isolate font-mono font-semibold">{academySummary.catalogOnlyCoursesCount}</span>{' '}
-                Semester 4 catalog-only courses excluded from completion math.
+                catalog-only courses excluded from completion math.
               </>
             )}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="curriculum-open-reference-btn"
+            onClick={() => navigate('/reference')}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold whitespace-nowrap"
+            style={{
+              backgroundColor: 'var(--color-surface-1)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-accent-text)',
+            }}
+          >
+            <Library className="h-4 w-4" />
+            <span>{lang === 'ar' ? 'مركز المراجع والملحقات' : 'Reference Hub'}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => navigate('/author')}
@@ -629,7 +676,7 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
       ) : viewMode === 'map' ? (
         <div className="space-y-6">
           {([1, 2, 3, 4] as const).map((sem) => {
-            const semCourses = COURSES.filter((c) => c.semester === sem);
+            const semCourses = coreCourses.filter((c) => c.semester === sem);
             const isOpen = openSemesters[sem];
             return (
               <section
@@ -730,6 +777,99 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
               </section>
             );
           })}
+
+          {/* Dedicated Advanced Specialization Track (TRACK-NLP-AR) */}
+          <section
+            data-testid="curriculum-advanced-nlp-section"
+            className="rounded-2xl border p-5 sm:p-6"
+            style={{ backgroundColor: 'var(--color-surface-1)', borderColor: 'var(--color-action-primary)' }}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <Languages className="h-4 w-4" style={{ color: 'var(--color-accent-text)' }} />
+                  <span className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-accent-text)' }}>
+                    TRACK-NLP-AR · {advancedNlpCourses.length} {lang === 'ar' ? 'وحدات منشورة' : 'Published Modules'}
+                  </span>
+                </div>
+                <h2 className="mt-1.5 text-lg font-bold sm:text-xl" style={{ color: 'var(--color-text-primary)' }}>
+                  {lang === 'ar'
+                    ? 'مسار التخصص المتقدم: معالجة اللغة المتقدمة وذكاء اللغة العربية'
+                    : 'Advanced Specialization: Advanced NLP & Arabic Language Intelligence'}
+                </h2>
+                <p className="mt-1 max-w-3xl text-xs sm:text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+                  {lang === 'ar'
+                    ? 'مسار تخصصي متكامل يبني فوق AIB-120 و AIB-203 بدون تكرار: Unicode العربي، الزوائد الصرفية، خصوبة التقطيع، BIO NER، الاسترجاع الهجين وتقطيع الأخطاء، وتقديم ONNX INT8 وحجب PII العربي.'
+                    : 'Production specialization building on AIB-120 & AIB-203 with zero duplication: Arabic Unicode, clitics, tokenizer fertility, BIO NER, hybrid search error slicing, and ONNX INT8 serving.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="curriculum-open-nlp-track-btn"
+                  onClick={() => navigate('/tracks/advanced-nlp')}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 text-xs font-bold whitespace-nowrap"
+                  style={{ backgroundColor: 'var(--color-action-primary)', color: 'var(--color-action-primary-fg)' }}
+                >
+                  <span>{lang === 'ar' ? 'افتح صفحة التخصص' : 'Open Track Overview'}</span>
+                  <ArrowIcon className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/lab/arabic-nlp-studio')}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold whitespace-nowrap"
+                  style={{
+                    backgroundColor: 'var(--color-surface-2)',
+                    borderColor: 'var(--color-border-strong)',
+                    color: 'var(--color-text-primary)',
+                  }}
+                >
+                  <FlaskConical className="h-3.5 w-3.5" />
+                  <span>{lang === 'ar' ? 'مختبر NLP العربي' : 'Arabic NLP Studio'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {advancedNlpCourses.map((course) => {
+                const evalInfo = evaluations[course.code];
+                const status = evalInfo?.status ?? 'not_started';
+                return (
+                  <button
+                    key={course.id}
+                    type="button"
+                    onClick={() => navigate(`/course/${course.slug}`)}
+                    className="flex min-w-0 flex-col justify-between rounded-2xl border p-4 text-start transition-colors hover:opacity-95"
+                    style={{ backgroundColor: 'var(--color-surface-2)', borderColor: 'var(--color-border)' }}
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="ltr-isolate font-mono font-bold" style={{ color: 'var(--color-accent-text)' }}>
+                          {course.code}
+                        </span>
+                        <StatusBadge status={status} lang={lang} />
+                      </div>
+                      <h3 className="mt-2.5 text-sm font-bold leading-snug" style={{ color: 'var(--color-text-primary)' }}>
+                        {course.title[lang]}
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
+                        {course.purpose[lang]}
+                      </p>
+                    </div>
+                    <div className="mt-3.5 flex items-center justify-between gap-2 pt-2 text-xs">
+                      <span className="text-[11px] font-medium" style={{ color: 'var(--color-success)' }}>
+                        {lang === 'ar' ? '· منشور (وحدة متكاملة)' : '· Published Module'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--color-accent-text)' }}>
+                        <span>{lang === 'ar' ? 'فتح' : 'Open'}</span>
+                        <ArrowIcon className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
         </div>
       ) : (
         /* Accessible Structured Table/List Alternative */
@@ -763,8 +903,8 @@ export const CurriculumMapPage: React.FC<{ selectedSlug?: string }> = ({ selecte
                       {course.title[lang]}
                     </button>
                   </td>
-                  <td className="p-3.5 font-mono text-xs tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
-                    {course.semester}
+                  <td className="ltr-isolate p-3.5 font-mono text-xs tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
+                    {course.track === 'advanced_nlp' ? 'TRACK-NLP-AR' : course.semester}
                   </td>
                   <td className="ltr-isolate p-3.5 font-mono text-xs" style={{ color: 'var(--color-text-muted)' }}>
                     {course.prerequisitesRequired.join(', ') || '—'}

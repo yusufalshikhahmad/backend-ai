@@ -14,6 +14,9 @@ import {
   RotateCcw,
   BookOpen,
   Info,
+  Eye,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { useAcademy } from '../../context/AcademyContext';
 import { useAssistant } from '../../context/AssistantContext';
@@ -40,6 +43,8 @@ export const AssistantChatPanel: React.FC<AssistantChatPanelProps> = ({
     setActiveMode,
     isStreaming,
     pageContext,
+    sharePageContext,
+    setSharePageContext,
     drawerPrefill,
     setDrawerPrefill,
     closeAssistantDrawer,
@@ -49,6 +54,7 @@ export const AssistantChatPanel: React.FC<AssistantChatPanelProps> = ({
 
   const [input, setInput] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showPayloadPreview, setShowPayloadPreview] = useState(false);
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -562,6 +568,99 @@ export const AssistantChatPanel: React.FC<AssistantChatPanelProps> = ({
           borderColor: 'var(--color-border)',
         }}
       >
+        {/* Transparent "What will be sent?" Control Strip */}
+        <div className="mx-auto mb-2.5 max-w-3xl">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <button
+              type="button"
+              data-testid="assistant-what-sent-toggle"
+              aria-expanded={showPayloadPreview}
+              onClick={() => setShowPayloadPreview((prev) => !prev)}
+              className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border px-2.5 font-semibold transition-colors"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border)',
+                color: 'var(--color-text-secondary)',
+              }}
+            >
+              <Eye className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--color-accent-text)' }} />
+              <span>{lang === 'ar' ? 'ماذا سيُرسل للمزوّد؟' : 'What will be sent?'}</span>
+              {showPayloadPreview ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+
+            <label
+              className="inline-flex min-h-[30px] cursor-pointer items-center gap-2 rounded-lg border px-2.5 font-medium"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: sharePageContext ? 'var(--color-border-strong)' : 'var(--color-border)',
+                color: 'var(--color-text-secondary)',
+              }}
+            >
+              <input
+                type="checkbox"
+                data-testid="assistant-share-context-checkbox"
+                checked={sharePageContext}
+                onChange={(e) => setSharePageContext(e.target.checked)}
+                className="h-3.5 w-3.5 accent-[var(--color-action-primary)]"
+              />
+              <span>
+                {lang === 'ar'
+                  ? 'مشاركة سياق الصفحة الحالية'
+                  : 'Share current page context'}
+              </span>
+            </label>
+          </div>
+
+          {showPayloadPreview && (
+            <div
+              data-testid="assistant-what-sent-panel"
+              className="mt-2 rounded-xl border p-3 text-xs leading-relaxed"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border-strong)',
+                color: 'var(--color-text-secondary)',
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 font-semibold" style={{ color: 'var(--color-text-primary)' }}>
+                <span>
+                  {lang === 'ar' ? 'معاينة الشفافية قبل الإرسال (BYOK المباشر)' : 'Outbound Payload Preview (Direct BYOK)'}
+                </span>
+                <span className="ltr-isolate font-mono text-[11px]" style={{ color: 'var(--color-success)' }}>
+                  0 bytes → Academy Server
+                </span>
+              </div>
+              <ul className="list-disc space-y-1 ps-5 text-[11px]">
+                <li>
+                  {lang === 'ar' ? 'الوجهة المباشرة:' : 'Direct destination:'}{' '}
+                  <span className="ltr-isolate font-mono font-semibold" style={{ color: 'var(--color-text-primary)' }}>
+                    {activeProfile.label} ({activeProfile.model})
+                  </span>
+                </li>
+                <li>
+                  {lang === 'ar' ? 'سياق نظام التشغيل والدرس:' : 'OS & active page context:'}{' '}
+                  <span className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>
+                    {pageContext.osTrack === 'linux' ? 'Linux Bash' : 'Windows PowerShell 7 + WSL2'}
+                    {sharePageContext && pageContext.courseCode
+                      ? ` · ${pageContext.courseCode}${pageContext.lessonTitle ? ` (${pageContext.lessonTitle[lang]})` : ''}`
+                      : lang === 'ar'
+                        ? ' · (مشاركة سياق الصفحة متوقفة)'
+                        : ' · (page context sharing paused)'}
+                  </span>
+                </li>
+                <li>
+                  {lang === 'ar'
+                    ? 'الاسترجاع المحلي (BM25): تُرفق فقط مقاطع الدروس المنشورة المطابقة لسؤالك داخل وسم معزول <curriculum_source>، ومفتاح API لا يدخل في الرسالة أبداً.'
+                    : 'Local BM25 grounding: only matching published lesson snippets are attached inside isolated <curriculum_source> tags; your API key is never placed inside prompts.'}
+                </li>
+              </ul>
+            </div>
+          )}
+        </div>
+
         <div className="mx-auto flex max-w-3xl items-end gap-2">
           <div className="flex-1">
             <label htmlFor="assistant-chat-input" className="sr-only">

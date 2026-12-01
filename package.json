@@ -15,13 +15,11 @@
     "test": "tsx --test src/engine/*.test.ts src/state/*.test.ts src/data/*.test.ts src/ai/security/*.test.ts src/ai/providers/*.test.ts src/ai/markdown/*.test.ts src/ai/storage/*.test.ts src/ai/retriever/*.test.ts src/ai/eval/*.test.ts",
     "test:e2e": "playwright test",
     "content:validate": "tsx scripts/validate-content.ts",
-    "eval:ai:offline": "tsx scripts/eval-assistant.ts"
+    "eval:ai:offline": "tsx scripts/eval-assistant.ts",
+    "audit:prod": "npm audit --omit=dev"
   },
   "dependencies": {
-    "@types/express": "^5.0.6",
-    "@types/pg": "^8.23.1",
     "dotenv": "^18.0.10",
-    "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
     "firebase": "^13.4.0",
@@ -36,13 +34,19 @@
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.0.9",
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
+    "drizzle-kit": "^0.31.11",
     "tailwindcss": "^4.0.9",
     "tsx": "^4.23.15",
     "typescript": "^5.7.3",
     "vite": "^6.1.1"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7"
   }
 }

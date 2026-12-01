@@ -10,6 +10,9 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /sk-proj-[0-9A-Za-z_-]{12,}/g,
   /sk-[0-9A-Za-z_-]{16,}/g,
   /gsk_[0-9A-Za-z_-]{16,}/g,
+  /ghp_[0-9A-Za-z]{20,}/g,
+  /github_pat_[0-9A-Za-z_]{20,}/g,
+  /hf_[0-9A-Za-z]{20,}/g,
   /Bearer\s+[0-9A-Za-z._-]{16,}/gi,
   /([?&](?:key|api_key|token)=)[^&\s]+/gi,
 ];

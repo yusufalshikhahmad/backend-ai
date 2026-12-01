@@ -12,6 +12,7 @@ import {
   Code2,
   AlertOctagon,
   Bot,
+  Languages,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { useAssistant } from '../context/AssistantContext';
@@ -22,6 +23,7 @@ import { OsTrackSwitcher } from '../components/OsTrackSwitcher';
 import { DeepAiSimulatorsStudio } from '../components/labs/DeepAiSimulatorsStudio';
 import { PythonSandboxLab } from '../components/labs/PythonSandboxLab';
 import { IncidentTriageLab } from '../components/labs/IncidentTriageLab';
+import { ArabicNlpStudioLab } from '../components/labs/ArabicNlpStudioLab';
 import { TOY_RAG_CORPUS, chunkAndRetrieve } from '../engine/ragSim';
 import { TERMINAL_EXERCISES, AIB100_LAB_EXERCISES_ORDER } from '../data/terminalExercises';
 import { resolveExerciseForOs } from '../engine/osContentResolver';
@@ -71,6 +73,7 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
     { slug: 'python-sandbox', labelAr: 'مختبر بايثون', labelEn: 'Python Sandbox', icon: Code2 },
     { slug: 'incident-triage', labelAr: 'محاكاة أعطال 503', labelEn: 'Incident Triage', icon: AlertOctagon },
     { slug: 'rag-playground', labelAr: 'ملعب RAG', labelEn: 'RAG Playground', icon: Search },
+    { slug: 'arabic-nlp-studio', labelAr: 'مختبر NLP العربي', labelEn: 'Arabic NLP Studio', icon: Languages },
     { slug: 'agent-loop', labelAr: 'حلقة الوكيل', labelEn: 'Agent Loop', icon: Cpu },
   ];
 
@@ -641,6 +644,13 @@ export const LabPage: React.FC<{ slug: string }> = ({ slug }) => {
       {slug === 'incident-triage' && (
         <section>
           <IncidentTriageLab lang={lang} />
+        </section>
+      )}
+
+      {/* Lab 7: Advanced NLP & Arabic Language Intelligence Studio */}
+      {slug === 'arabic-nlp-studio' && (
+        <section>
+          <ArabicNlpStudioLab onComplete={() => markLabCompleted('arabic-nlp-studio')} />
         </section>
       )}
     </main>

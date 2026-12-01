@@ -88,6 +88,31 @@ export const SafeMarkdownView: React.FC<SafeMarkdownViewProps> = ({ content }) =
           </strong>
         );
       }
+      if (token.type === 'italic') {
+        return (
+          <em key={k} className="italic" style={{ color: 'var(--color-text-primary)' }}>
+            {token.text}
+          </em>
+        );
+      }
+      if (token.type === 'math') {
+        return (
+          <span
+            key={k}
+            dir="ltr"
+            title={token.raw}
+            data-testid="safe-markdown-inline-math"
+            className="ltr-isolate mx-0.5 inline-block rounded border px-1.5 py-0.5 font-mono text-[0.88em]"
+            style={{
+              backgroundColor: 'var(--color-surface-2)',
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-text-primary)',
+            }}
+          >
+            {token.display}
+          </span>
+        );
+      }
       if (token.type === 'link') {
         if (token.href.startsWith('/')) {
           return (
@@ -124,6 +149,76 @@ export const SafeMarkdownView: React.FC<SafeMarkdownViewProps> = ({ content }) =
         const key = `md-${idx}`;
         if (block.type === 'code') {
           return <CodeFenceBlock key={key} language={block.language} code={block.code} />;
+        }
+        if (block.type === 'math') {
+          return (
+            <div
+              key={key}
+              dir="ltr"
+              title={block.raw}
+              data-testid="safe-markdown-display-math"
+              className="ltr-isolate my-2.5 overflow-x-auto rounded-xl border px-4 py-3 text-center font-mono text-sm font-medium"
+              style={{
+                backgroundColor: 'var(--color-surface-2)',
+                borderColor: 'var(--color-border-strong)',
+                color: 'var(--color-text-primary)',
+              }}
+            >
+              {block.display}
+            </div>
+          );
+        }
+        if (block.type === 'table') {
+          return (
+            <div
+              key={key}
+              data-testid="safe-markdown-table"
+              className="my-3 overflow-x-auto rounded-xl border"
+              style={{ borderColor: 'var(--color-border)' }}
+            >
+              <table className="w-full border-collapse text-start text-xs">
+                <thead>
+                  <tr
+                    style={{
+                      backgroundColor: 'var(--color-surface-2)',
+                      borderBottom: '1px solid var(--color-border)',
+                    }}
+                  >
+                    {block.headers.map((headTokens, colIdx) => (
+                      <th
+                        key={`${key}-th-${colIdx}`}
+                        scope="col"
+                        className="px-3 py-2 text-start font-bold"
+                        style={{ color: 'var(--color-text-primary)' }}
+                      >
+                        {renderInline(headTokens, `${key}-th-${colIdx}`)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, rowIdx) => (
+                    <tr
+                      key={`${key}-tr-${rowIdx}`}
+                      style={{
+                        borderTop: rowIdx > 0 ? '1px solid var(--color-border)' : undefined,
+                      }}
+                    >
+                      {row.map((cellTokens, colIdx) => (
+                        <td
+                          key={`${key}-td-${rowIdx}-${colIdx}`}
+                          className="px-3 py-2 align-top"
+                          style={{ color: 'var(--color-text-secondary)' }}
+                        >
+                          {renderInline(cellTokens, `${key}-td-${rowIdx}-${colIdx}`)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
         }
         if (block.type === 'heading') {
           const sizeClass =

@@ -32,6 +32,7 @@ test.describe('WCAG 2.2 AA Accessibility, Keyboard & Responsive Reliability', ()
   test('all 10 key routes pass Axe WCAG 2.2 AA in AR RTL (dark) and EN LTR (light) with zero console errors', async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     const errors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);

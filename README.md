@@ -92,7 +92,7 @@ npm run test:e2e
 - [Local Data, Privacy & Storage Audit](docs/34-local-data-and-privacy-audit.md)
 - [Stage 4 Delivery Report (Historical Pre-Backend Baseline)](docs/35-stage4-delivery-report.md)
 
-## 404 Found Authoritative Architecture & Master Roadmap (`docs/36` – `docs/43`)
+## 404 Found Authoritative Architecture & Master Roadmap (`docs/36` – `docs/44`)
 - [Current Platform Audit & Reconciliation](docs/36-current-platform-audit.md)
 - [404 Found Product Architecture & ADRs](docs/37-404-found-product-architecture.md)
 - [404 Found AI — BYOK Provider Architecture & Security Model](docs/38-byok-ai-provider-security.md)
@@ -101,6 +101,7 @@ npm run test:e2e
 - [Execution Roadmap & Acceptance Gates (M0 – M7)](docs/41-roadmap-and-acceptance-gates.md)
 - [404 Found AI Evaluation Plan & Golden Test Harness](docs/42-404-found-ai-evaluation-plan.md)
 - [Release Readiness Report (M0 – M7 GO Gate)](docs/43-release-readiness-report.md)
+- [Production Launch Guide with GitHub Student Pack (AR)](docs/44-production-launch-guide-github-student.md)
 
 ## Historical M1 Planning Docs (`docs/M1/` — Partially Superseded by `docs/36`–`docs/42`)
 - [M1 Master Plan Overview](docs/M1/00-M1-MASTER-PLAN.md)
